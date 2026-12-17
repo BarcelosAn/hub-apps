@@ -1,0 +1,2617 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Infinite Canvas</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+
+  <style>
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      overflow: hidden; overscroll-behavior: none;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #viewport {
+      position: fixed; inset: 0; overflow: hidden;
+      background-color: #f8fafc;
+      background-image: radial-gradient(circle, #cbd5e1 1px, transparent 1px);
+      cursor: default;
+      user-select: none; -webkit-user-select: none;
+      transition: box-shadow 0.15s ease;
+    }
+    #world {
+      position: absolute; top: 0; left: 0; width: 0; height: 0;
+      transform-origin: 0 0; will-change: transform;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      user-select: none;
+    }
+
+    #toast { transform: translateY(-8px); }
+    #toast.visible { opacity: 1 !important; transform: translateY(0); pointer-events: auto; }
+
+    .canvas-object {
+      position: absolute; display: flex; flex-direction: column;
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08); overflow: visible;
+    }
+    .canvas-object .drag-handle {
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; padding: 4px 6px 4px 8px;
+      background: #f8fafc; border-bottom: 1px solid #e2e8f0;
+      border-radius: 8px 8px 0 0; cursor: move;
+      font-size: 12px; font-weight: 500; color: #475569;
+      user-select: none;
+    }
+    .canvas-object .drag-handle .title-text {
+      flex: 1; min-width: 0;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .canvas-object .header-actions { display: flex; align-items: center; gap: 2px; }
+
+    .icon-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px; border-radius: 4px;
+      background: transparent; border: none;
+      color: #64748b; cursor: pointer;
+    }
+    .icon-btn:hover { background: #e2e8f0; color: #334155; }
+    .icon-btn .material-symbols-outlined { font-size: 16px; }
+
+    .object-toolbar {
+      flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 3px;
+      padding: 3px 5px; background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .tool-btn {
+      padding: 2px 6px; font-size: 11px; line-height: 1.3;
+      border-radius: 4px; background: #fff; border: 1px solid #e2e8f0;
+      color: #334155; cursor: pointer;
+    }
+    .tool-btn:hover { background: #f1f5f9; }
+    .tool-btn:active { background: #e2e8f0; }
+    .tool-select {
+      padding: 2px 4px; font-size: 11px; line-height: 1.3;
+      border-radius: 4px; background: #fff; border: 1px solid #e2e8f0;
+      color: #334155; cursor: pointer;
+    }
+
+    .canvas-object .content {
+      flex: 1; min-height: 0; overflow: hidden;
+      border-radius: 0 0 8px 8px;
+    }
+    .canvas-object .resize-handle {
+      position: absolute; right: -6px; bottom: -6px;
+      width: 12px; height: 12px; background: #3b82f6;
+      border: 1px solid #fff; border-radius: 2px; cursor: nwse-resize;
+    }
+    .canvas-object.selected { outline: 2px solid #3b82f6; outline-offset: 0; }
+
+    .table-wrap { position: relative; width: 100%; height: 100%; }
+    .table-wrap table { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; }
+    .table-wrap .col-gutter { width: 18px; }
+    .table-wrap td, .table-wrap th {
+      border: 1px solid #e2e8f0; padding: 4px 6px;
+      font-size: 13px; outline: none; overflow: hidden;
+      user-select: text; -webkit-user-select: text;
+    }
+    .table-wrap th { background: #f1f5f9; font-weight: 600; text-align: left; }
+    .table-wrap td.row-gutter, .table-wrap th.col-gutter, .table-wrap .corner-cell {
+      padding: 0; background: #f8fafc; overflow: visible;
+      font-weight: normal; text-align: center; user-select: none;
+    }
+    .handle-btn {
+      display: flex; align-items: center; justify-content: center;
+      width: 100%; height: 100%; padding: 0;
+      border: none; background: transparent;
+      color: #94a3b8; cursor: pointer;
+      font-size: 14px; line-height: 1; user-select: none;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .handle-btn:hover, .handle-btn.selected { background: #3b82f6; color: #fff; }
+    .table-wrap td.cell-selected-row, .table-wrap td.cell-selected-col { background: rgba(59, 130, 246, 0.08); }
+    .table-wrap td.cell-selected-row.cell-selected-col { background: rgba(59, 130, 246, 0.16); }
+    .table-wrap td:focus, .table-wrap th:focus { background: #eff6ff !important; }
+
+    .canvas-object .note-content {
+      display: block; width: 100%; height: 100%; padding: 8px;
+      font-size: 13px; line-height: 1.5;
+      border: none; outline: none;
+      background: #fefce8; border-radius: 0 0 8px 8px;
+      overflow-y: auto;
+      user-select: text; -webkit-user-select: text; white-space: pre-wrap;
+    }
+    .canvas-object .note-content:empty::before { content: 'Digite sua anotação...'; color: #a1a1aa; }
+
+    .canvas-object[data-type="text"] {
+      background: transparent; border-color: transparent;
+      box-shadow: none; transition: border-color 0.15s ease;
+    }
+    .canvas-object[data-type="text"]:hover { border-color: #cbd5e1; }
+    .canvas-object[data-type="text"] .drag-handle {
+      background: transparent; border-bottom-color: transparent;
+      opacity: 0.35;
+      transition: opacity 0.15s ease, background-color 0.15s ease;
+    }
+    .canvas-object[data-type="text"]:hover .drag-handle,
+    .canvas-object[data-type="text"].selected .drag-handle { opacity: 1; background: rgba(241,245,249,0.95); }
+    .canvas-object[data-type="text"] .content { background: transparent; }
+    .canvas-object[data-type="text"] .text-content {
+      display: block; width: 100%; height: 100%; padding: 6px 8px;
+      font-size: 14px; line-height: 1.5;
+      outline: none; background: transparent;
+      border-radius: 0 0 8px 8px; overflow-y: auto;
+      user-select: text; -webkit-user-select: text; white-space: pre-wrap;
+    }
+    .canvas-object[data-type="text"] .text-content:empty::before { content: 'Digite seu texto...'; color: #94a3b8; }
+
+    .checklist-wrap {
+      display: flex; flex-direction: column; gap: 1px;
+      padding: 6px 4px 6px 8px;
+      width: 100%; height: 100%;
+      overflow-y: auto; background: #fff;
+      border-radius: 0 0 8px 8px;
+    }
+    .checklist-item {
+      display: flex; align-items: flex-start; gap: 6px;
+      padding: 2px 4px; border-radius: 4px; position: relative;
+    }
+    .checklist-item:hover { background: #f8fafc; }
+    .checklist-item.active { background: #eff6ff; }
+    .checklist-checkbox {
+      flex-shrink: 0; width: 22px; height: 22px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: none; background: transparent;
+      color: #64748b; cursor: pointer;
+      padding: 0; border-radius: 3px;
+    }
+    .checklist-checkbox:hover { background: #e2e8f0; }
+    .checklist-item.checked .checklist-checkbox { color: #3b82f6; }
+    .checklist-content {
+      flex: 1; min-width: 0;
+      font-size: 13px; line-height: 1.5; outline: none;
+      padding: 2px 0; min-height: 20px;
+      word-break: break-word;
+      user-select: text; -webkit-user-select: text;
+      white-space: pre-wrap;
+    }
+    .checklist-item.checked .checklist-content { text-decoration: line-through; color: #94a3b8; }
+    .checklist-content:empty::before { content: 'Item...'; color: #cbd5e1; pointer-events: none; }
+    .checklist-remove {
+      flex-shrink: 0; width: 20px; height: 20px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: none; background: transparent;
+      color: #cbd5e1; cursor: pointer;
+      padding: 0; border-radius: 3px;
+      opacity: 0; transition: opacity 0.12s;
+    }
+    .checklist-item:hover .checklist-remove { opacity: 1; }
+    .checklist-remove:hover { background: #fee2e2; color: #ef4444; }
+
+    .calendar-wrap {
+      display: flex; flex-direction: column;
+      width: 100%; height: 100%; padding: 8px; gap: 6px;
+      background: #fff; border-radius: 0 0 8px 8px; overflow-y: auto;
+    }
+    .calendar-mode-row { display: flex; gap: 4px; justify-content: center; }
+    .calendar-mode-btn {
+      padding: 3px 10px; font-size: 11px; line-height: 1.2;
+      border: 1px solid #e2e8f0; border-radius: 4px;
+      background: #fff; color: #475569; cursor: pointer;
+      transition: all 0.12s;
+    }
+    .calendar-mode-btn:hover { background: #f1f5f9; }
+    .calendar-mode-btn.active { background: #3b82f6; color: #fff; border-color: #3b82f6; }
+    .calendar-nav-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    .calendar-nav-btn {
+      width: 24px; height: 24px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: none; background: transparent; border-radius: 4px;
+      color: #475569; cursor: pointer;
+    }
+    .calendar-nav-btn:hover { background: #f1f5f9; }
+    .calendar-title { font-size: 12px; font-weight: 600; color: #334155; }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; grid-auto-rows: 28px; }
+    .calendar-weekday {
+      text-align: center; font-size: 10px; font-weight: 600;
+      color: #94a3b8; padding: 4px 0;
+      text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .calendar-day {
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; border: none; background: transparent;
+      border-radius: 4px; color: #334155; cursor: pointer;
+      padding: 0; position: relative; transition: background 0.1s;
+    }
+    .calendar-day:hover { background: #f1f5f9; }
+    .calendar-day.other-month { color: #cbd5e1; cursor: default; pointer-events: none; }
+    .calendar-day.today { font-weight: 700; color: #3b82f6; box-shadow: inset 0 0 0 1px #3b82f6; }
+    .calendar-day.selected { background: #3b82f6; color: #fff; font-weight: 600; }
+    .calendar-day.selected:hover { background: #2563eb; }
+    .calendar-day.in-range { background: rgba(59, 130, 246, 0.15); color: #1e40af; border-radius: 0; }
+    .calendar-day.in-range:hover { background: rgba(59, 130, 246, 0.25); }
+    .calendar-day.range-start {
+      background: #3b82f6; color: #fff; font-weight: 600;
+      border-radius: 4px 0 0 4px;
+    }
+    .calendar-day.range-end {
+      background: #3b82f6; color: #fff; font-weight: 600;
+      border-radius: 0 4px 4px 0;
+    }
+    .calendar-day.range-start.range-end { border-radius: 4px; }
+    .calendar-day.range-start:hover, .calendar-day.range-end:hover { background: #2563eb; }
+    .calendar-info {
+      font-size: 11px; color: #475569;
+      padding: 6px 8px; background: #f8fafc;
+      border-radius: 6px; text-align: center; line-height: 1.5;
+      display: flex; align-items: center; justify-content: center;
+      gap: 8px; flex-wrap: wrap; min-height: 42px;
+    }
+    .calendar-info strong { color: #1e293b; }
+    .calendar-info .dow { color: #3b82f6; font-weight: 700; display: block; }
+    .calendar-clear {
+      width: 20px; height: 20px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: none; background: transparent;
+      color: #94a3b8; cursor: pointer;
+      border-radius: 3px; padding: 0; flex-shrink: 0;
+    }
+    .calendar-clear:hover { background: #fee2e2; color: #ef4444; }
+
+    .image-wrap {
+      width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      background: #f1f5f9;
+      border-radius: 0 0 8px 8px; overflow: hidden;
+    }
+    .image-content {
+      width: 100%; height: 100%;
+      object-fit: contain; display: block;
+      pointer-events: none; user-select: none;
+    }
+    .image-empty {
+      display: flex; flex-direction: column; gap: 6px;
+      align-items: stretch; justify-content: center;
+      padding: 8px; width: 100%;
+    }
+    .image-option {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 6px 12px;
+      background: #fff; border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      color: #475569; font-size: 12px;
+      cursor: pointer; transition: all 0.15s ease; white-space: nowrap;
+    }
+    .image-option:hover { background: #f1f5f9; border-color: #cbd5e1; }
+    .image-option:active { background: #e2e8f0; }
+    .image-loading {
+      font-size: 12px; color: #64748b;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+    }
+    .image-loading .spinner {
+      width: 20px; height: 20px;
+      border: 2px solid #cbd5e1; border-top-color: #3b82f6;
+      border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ===== GALERIA ===== */
+    .gallery-wrap {
+      width: 100%; height: 100%; padding: 6px;
+      background: #fff; border-radius: 0 0 8px 8px;
+      overflow-y: auto;
+      display: flex; flex-direction: column;
+    }
+    .gallery-grid {
+      display: grid;
+      gap: 4px;
+      width: 100%;
+    }
+    .gallery-item {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      background: #f1f5f9;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .gallery-item img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+      user-select: none;
+    }
+    .gallery-remove {
+      position: absolute;
+      top: 3px; right: 3px;
+      width: 20px; height: 20px;
+      border: none;
+      background: rgba(15, 23, 42, 0.7);
+      color: #fff;
+      border-radius: 50%;
+      display: none;
+      align-items: center; justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      transition: background 0.12s;
+    }
+    .gallery-item:hover .gallery-remove { display: flex; }
+    .gallery-remove:hover { background: #ef4444; }
+    .gallery-remove .material-symbols-outlined { font-size: 14px; }
+    .gallery-add {
+      aspect-ratio: 1 / 1;
+      border: 2px dashed #cbd5e1;
+      background: #f8fafc;
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 2px;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 10px;
+      padding: 4px;
+      transition: all 0.12s;
+    }
+    .gallery-add:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+      color: #475569;
+    }
+    .gallery-add .material-symbols-outlined { font-size: 20px; }
+    .gallery-empty {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: stretch;
+      justify-content: center;
+      padding: 8px;
+    }
+    .gallery-empty-title {
+      text-align: center;
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+
+    .map-wrap {
+      width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      background: #f1f5f9;
+      border-radius: 0 0 8px 8px; overflow: hidden;
+    }
+    .map-iframe { width: 100%; height: 100%; border: none; display: block; pointer-events: none; }
+    .map-empty {
+      display: flex; flex-direction: column; gap: 8px;
+      align-items: center; justify-content: center;
+      padding: 12px; width: 100%;
+    }
+    .map-empty p { font-size: 12px; color: #64748b; margin: 0; text-align: center; line-height: 1.4; }
+    .map-empty small { font-size: 11px; color: #94a3b8; }
+
+    .youtube-wrap {
+      width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      background: #0f0f0f;
+      border-radius: 0 0 8px 8px; overflow: hidden;
+    }
+    .youtube-iframe { width: 100%; height: 100%; border: none; display: block; pointer-events: none; }
+
+    #floating-toolbar, #table-config-toolbar {
+      position: fixed; z-index: 100;
+      display: flex; align-items: center; gap: 2px;
+      padding: 4px; background: #1e293b;
+      border-radius: 8px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+      user-select: none;
+    }
+    #floating-toolbar.hidden, #table-config-toolbar.hidden { display: none; }
+    #floating-toolbar .ft-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 28px; height: 28px; padding: 0 6px;
+      border-radius: 5px; background: transparent; border: none;
+      color: #e2e8f0; cursor: pointer;
+      font-size: 13px; font-weight: 600;
+    }
+    #floating-toolbar .ft-btn:hover { background: rgba(255,255,255,0.12); }
+    #floating-toolbar .ft-btn:active { background: rgba(255,255,255,0.2); }
+    #floating-toolbar .ft-select {
+      height: 28px; padding: 0 6px;
+      border-radius: 5px; background: transparent; border: none;
+      color: #e2e8f0; cursor: pointer; font-size: 12px;
+    }
+    #floating-toolbar .ft-select option { color: #1e293b; }
+    #floating-toolbar .ft-divider {
+      width: 1px; height: 18px;
+      background: rgba(255,255,255,0.15); margin: 0 3px;
+    }
+    #table-config-toolbar .tc-btn {
+      display: inline-flex; align-items: center; gap: 4px;
+      height: 28px; padding: 0 8px; border-radius: 5px;
+      background: transparent; border: none;
+      color: #e2e8f0; cursor: pointer;
+      font-size: 12px; font-weight: 500; white-space: nowrap;
+    }
+    #table-config-toolbar .tc-btn:hover { background: rgba(255,255,255,0.12); }
+    #table-config-toolbar .tc-btn.danger { color: #fca5a5; }
+    #table-config-toolbar .tc-btn.danger:hover { background: rgba(239,68,68,0.2); color: #fecaca; }
+    #table-config-toolbar .tc-label {
+      padding: 0 6px; color: #94a3b8;
+      font-size: 11px; font-weight: 600; white-space: nowrap;
+    }
+    #table-config-toolbar .tc-divider {
+      width: 1px; height: 18px;
+      background: rgba(255,255,255,0.15); margin: 0 2px;
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport"><div id="world"></div></div>
+
+  <div id="toast"
+       class="fixed top-4 right-4 z-[200] bg-slate-800 text-white text-sm px-4 py-2.5 rounded-xl shadow-2xl opacity-0 pointer-events-none transition-all duration-300">
+  </div>
+
+  <div class="fixed top-4 left-4 z-30">
+    <button id="btn-menu"
+            class="flex items-center justify-center w-12 h-12 bg-white rounded-xl shadow-lg border border-slate-200 hover:bg-slate-50 active:bg-slate-100 text-slate-700 transition-colors"
+            title="Menu">
+      <span class="material-symbols-outlined">menu</span>
+    </button>
+
+    <div id="main-menu"
+         class="hidden absolute top-full mt-2 left-0 bg-white rounded-xl shadow-lg border border-slate-200 p-1 w-56">
+      <button id="btn-export"
+              class="flex items-center gap-2 w-full px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 text-left">
+        <span class="material-symbols-outlined text-slate-600">download</span>
+        <span class="text-sm text-slate-700">Exportar Canvas</span>
+      </button>
+      <button id="btn-import"
+              class="flex items-center gap-2 w-full px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 text-left">
+        <span class="material-symbols-outlined text-slate-600">upload</span>
+        <span class="text-sm text-slate-700">Importar Canvas</span>
+      </button>
+      <div class="my-1 border-t border-slate-100"></div>
+      <button id="btn-clear"
+              class="flex items-center gap-2 w-full px-3 py-2 rounded-lg hover:bg-red-50 active:bg-red-100 text-left text-red-600">
+        <span class="material-symbols-outlined">delete_sweep</span>
+        <span class="text-sm">Limpar canvas</span>
+      </button>
+    </div>
+
+    <input type="file" id="file-input" accept=".zip,.json,application/zip,application/json" class="hidden" />
+    <input type="file" id="image-file-input" accept="image/*" class="hidden" />
+    <input type="file" id="gallery-file-input" accept="image/*" multiple class="hidden" />
+  </div>
+
+  <div class="fixed top-4 left-1/2 -translate-x-1/2 select-none pointer-events-none z-10">
+    <h1 class="text-base font-semibold text-slate-500">Infinite Canvas</h1>
+  </div>
+
+  <div class="fixed bottom-4 left-4 z-20">
+    <div id="objects-panel"
+         class="hidden mb-2 bg-white rounded-xl shadow-lg border border-slate-200 p-1 w-48">
+      <div draggable="true" data-type="table"
+           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 cursor-grab select-none">
+        <span class="material-symbols-outlined text-slate-600">table_chart</span>
+        <span class="text-sm text-slate-700">Tabela</span>
+      </div>
+      <div draggable="true" data-type="note"
+           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 cursor-grab select-none">
+        <span class="material-symbols-outlined text-slate-600">sticky_note_2</span>
+        <span class="text-sm text-slate-700">Anotação</span>
+      </div>
+      <div draggable="true" data-type="text"
+           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 cursor-grab select-none">
+        <span class="material-symbols-outlined text-slate-600">notes</span>
+        <span class="text-sm text-slate-700">Texto</span>
+      </div>
+      <div draggable="true" data-type="checklist"
+           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 cursor-grab select-none">
+        <span class="material-symbols-outlined text-slate-600">checklist</span>
+        <span class="text-sm text-slate-700">Checklist</span>
+      </div>
+      <div draggable="true" data-type="calendar"
+           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 cursor-grab select-none">
+        <span class="material-symbols-outlined text-slate-600">calendar_month</span>
+        <span class="text-sm text-slate-700">Calendário</span>
+      </div>
+      <div draggable="true" data-type="image"
+           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 cursor-grab select-none">
+        <span class="material-symbols-outlined text-slate-600">image</span>
+        <span class="text-sm text-slate-700">Imagem</span>
+      </div>
+      <div draggable="true" data-type="gallery"
+           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 cursor-grab select-none">
+        <span class="material-symbols-outlined text-slate-600">photo_library</span>
+        <span class="text-sm text-slate-700">Galeria</span>
+      </div>
+      <div draggable="true" data-type="map"
+           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 cursor-grab select-none">
+        <span class="material-symbols-outlined text-slate-600">map</span>
+        <span class="text-sm text-slate-700">Mapa</span>
+      </div>
+      <div draggable="true" data-type="youtube"
+           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 cursor-grab select-none">
+        <span class="material-symbols-outlined text-slate-600">smart_display</span>
+        <span class="text-sm text-slate-700">YouTube</span>
+      </div>
+    </div>
+    <button id="btn-objects"
+            class="flex items-center justify-center w-12 h-12 bg-white rounded-xl shadow-lg border border-slate-200 hover:bg-slate-50 active:bg-slate-100 text-slate-700 transition-colors"
+            title="Adicionar objeto">
+      <span class="material-symbols-outlined">widgets</span>
+    </button>
+  </div>
+
+  <div class="fixed bottom-4 right-4 flex items-center gap-1 bg-white/90 backdrop-blur rounded-xl shadow-lg border border-slate-200 px-2 py-1.5 select-none z-10">
+    <span id="zoom-label" class="text-sm font-medium text-slate-700 w-12 text-center">100%</span>
+    <button id="btn-reset"
+            class="flex items-center justify-center w-8 h-8 rounded-lg hover:bg-slate-100 active:bg-slate-200 text-slate-600 transition-colors"
+            title="Resetar zoom e posição">
+      <span class="material-symbols-outlined" style="font-size:18px">restart_alt</span>
+    </button>
+  </div>
+
+  <div class="fixed bottom-4 left-1/2 -translate-x-1/2 text-xs text-slate-400 select-none pointer-events-none z-10 text-center">
+    Botão direito: mover &nbsp;•&nbsp; Scroll: zoom &nbsp;•&nbsp; Delete: apagar
+    <br />
+    Ctrl+C / Ctrl+X / Ctrl+V: copiar, recortar e colar objetos
+  </div>
+
+  <script>
+    /* =====================================================================
+       CONFIG
+       ===================================================================== */
+    const MIN_ZOOM = 0.25;
+    const MAX_ZOOM = 3;
+    const GRID_SIZE = 40;
+    const OBJECT_MIME = 'application/x-infinite-canvas-object';
+    const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+    const WEEKDAYS_FULL = ['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'];
+    const WEEKDAYS_SHORT = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+
+    const state = {
+      camera: { x: 0, y: 0, zoom: 1 },
+      objects: [],
+      images: new Map(),
+      selectedId: null,
+      selectedRow: null,
+      selectedCol: null
+    };
+
+    let clipboard = null;
+    let floatingToolbar = null;
+    let tableConfigToolbar = null;
+    let savedRange = null;
+    let pendingImageObjId = null;
+    let pendingGalleryObjId = null;
+
+    /* Dirty / cache */
+    let isDirty = false;
+    let isRestoring = false;
+    let autoSaveTimeout = null;
+    let toastTimeout = null;
+
+    const viewport = document.getElementById('viewport');
+    const world = document.getElementById('world');
+    const zoomLabel = document.getElementById('zoom-label');
+    const imageFileInput = document.getElementById('image-file-input');
+    const galleryFileInput = document.getElementById('gallery-file-input');
+
+    try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
+
+    /* =====================================================================
+       TOAST
+       ===================================================================== */
+    function showToast(msg, duration = 3000) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('visible');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => t.classList.remove('visible'), duration);
+    }
+
+    /* =====================================================================
+       INDEXEDDB
+       ===================================================================== */
+    const DB_NAME = 'infinite-canvas-db';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'backups';
+    const CACHE_KEY = 'current';
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function saveToCache(key, value) {
+      try {
+        const db = await openDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).put(value, key);
+          tx.oncomplete = () => { db.close(); resolve(); };
+          tx.onerror = () => { db.close(); reject(tx.error); };
+        });
+      } catch (e) { console.warn('Cache save falhou:', e); }
+    }
+    async function loadFromCache(key) {
+      try {
+        const db = await openDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const req = tx.objectStore(STORE_NAME).get(key);
+          req.onsuccess = () => { db.close(); resolve(req.result); };
+          req.onerror = () => { db.close(); reject(req.error); };
+        });
+      } catch (e) { console.warn('Cache load falhou:', e); return null; }
+    }
+    async function deleteFromCache(key) {
+      try {
+        const db = await openDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).delete(key);
+          tx.oncomplete = () => { db.close(); resolve(); };
+          tx.onerror = () => { db.close(); reject(tx.error); };
+        });
+      } catch (e) { console.warn('Cache delete falhou:', e); }
+    }
+
+    function sanitizeObjectForSave(obj) {
+      if (obj.type === 'image') {
+        return { ...obj, data: { imageKey: obj.data.imageKey || null, externalUrl: obj.data.externalUrl || null } };
+      }
+      if (obj.type === 'gallery') {
+        return {
+          ...obj,
+          data: {
+            columns: obj.data.columns,
+            images: (obj.data.images || []).map(img => ({ imageKey: img.imageKey || null, externalUrl: img.externalUrl || null }))
+          }
+        };
+      }
+      return obj;
+    }
+
+    async function buildCacheData() {
+      const stateCopy = {
+        version: 10,
+        camera: { ...state.camera },
+        objects: state.objects.map(sanitizeObjectForSave)
+      };
+      const imagesArr = [];
+      for (const [key, blob] of state.images.entries()) imagesArr.push({ key, blob });
+      return { state: stateCopy, images: imagesArr, timestamp: Date.now() };
+    }
+
+    /* =====================================================================
+       DIRTY TRACKING
+       ===================================================================== */
+    function markDirty() {
+      if (isRestoring) return;
+      isDirty = true;
+      scheduleAutoSave();
+    }
+    function markClean() {
+      isDirty = false;
+      clearTimeout(autoSaveTimeout);
+    }
+    function scheduleAutoSave() {
+      clearTimeout(autoSaveTimeout);
+      autoSaveTimeout = setTimeout(async () => {
+        if (isRestoring) return;
+        try {
+          const data = await buildCacheData();
+          await saveToCache(CACHE_KEY, data);
+        } catch (e) { console.warn('Autosave falhou:', e); }
+      }, 800);
+    }
+
+    /* =====================================================================
+       HELPERS
+       ===================================================================== */
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+    function extFromMime(mime) {
+      const map = {
+        'image/png': 'png', 'image/jpeg': 'jpg', 'image/jpg': 'jpg',
+        'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg',
+        'image/bmp': 'bmp', 'image/avif': 'avif'
+      };
+      return map[mime] || 'png';
+    }
+    function extFromName(name) {
+      const ext = (name.split('.').pop() || 'png').toLowerCase();
+      return ['png','jpg','jpeg','gif','webp','svg','bmp','avif'].includes(ext) ? ext : 'png';
+    }
+    function defaultTitle(type) {
+      return type === 'table' ? 'Tabela'
+           : type === 'note' ? 'Anotação'
+           : type === 'text' ? 'Texto'
+           : type === 'checklist' ? 'Checklist'
+           : type === 'calendar' ? 'Calendário'
+           : type === 'image' ? 'Imagem'
+           : type === 'gallery' ? 'Galeria'
+           : type === 'map' ? 'Mapa'
+           : 'Vídeo';
+    }
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function isoFromDate(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+    function dateFromIso(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+    function isValidIso(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s); }
+
+    /* Conta usos de uma imageKey em outros objetos (exclui um objId) */
+    function isImageKeyUsedElsewhere(imageKey, excludeObjId) {
+      if (!imageKey) return false;
+      return state.objects.some((o) => {
+        if (o.id === excludeObjId) return false;
+        if (o.type === 'image' && o.data && o.data.imageKey === imageKey) return true;
+        if (o.type === 'gallery' && Array.isArray(o.data && o.data.images)) {
+          return o.data.images.some((img) => img && img.imageKey === imageKey);
+        }
+        return false;
+      });
+    }
+
+    /* =====================================================================
+       PARSERS
+       ===================================================================== */
+    function parseGoogleMapsUrl(input) {
+      if (!input || !input.trim()) return null;
+      const url = input.trim();
+      if (/goo\.gl\/maps/.test(url) || /maps\.app\.goo\.gl/.test(url)) return { error: 'short' };
+      let m = url.match(/@(-?\d+\.?\d*),(-?\d+\.?\d*)/);
+      if (m) return { embedUrl: `https://maps.google.com/maps?q=${m[1]},${m[2]}&z=15&output=embed` };
+      m = url.match(/[?&]q=(-?\d+\.?\d*),(-?\d+\.?\d*)/);
+      if (m) return { embedUrl: `https://maps.google.com/maps?q=${m[1]},${m[2]}&z=15&output=embed` };
+      m = url.match(/[?&]ll=(-?\d+\.?\d*),(-?\d+\.?\d*)/);
+      if (m) return { embedUrl: `https://maps.google.com/maps?q=${m[1]},${m[2]}&z=15&output=embed` };
+      m = url.match(/\/maps\/place\/([^/@?]+)/);
+      if (m) {
+        const place = decodeURIComponent(m[1].replace(/\+/g, ' '));
+        if (place && place.length < 120) return { embedUrl: `https://maps.google.com/maps?q=${encodeURIComponent(place)}&output=embed`, place };
+      }
+      m = url.match(/[?&]q=([^&]+)/);
+      if (m) {
+        const q = decodeURIComponent(m[1].replace(/\+/g, ' '));
+        if (q && q.length < 120) return { embedUrl: `https://maps.google.com/maps?q=${encodeURIComponent(q)}&output=embed`, place: q };
+      }
+      if (!/^https?:\/\//i.test(url)) return { embedUrl: `https://maps.google.com/maps?q=${encodeURIComponent(url)}&output=embed`, place: url };
+      return { error: 'unknown' };
+    }
+    function promptMapUrl(objId) {
+      const obj = state.objects.find((o) => o.id === objId);
+      if (!obj) return;
+      const url = prompt('Cole o link do Google Maps:', obj.data.url || '');
+      if (url === null || !url.trim()) return;
+      const result = parseGoogleMapsUrl(url.trim());
+      if (!result) return;
+      if (result.error === 'short') { alert('Links curtos (goo.gl/maps/...) não funcionam aqui.'); return; }
+      if (result.error) { alert('Não consegui interpretar esse link.'); return; }
+      obj.data.url = url.trim();
+      obj.data.embedUrl = result.embedUrl;
+      if (result.place && (!obj.title || obj.title === 'Mapa')) obj.title = result.place.length > 40 ? 'Mapa' : result.place;
+      renderObjects();
+      selectObject(objId);
+    }
+
+    function parseYoutubeInput(input) {
+      if (!input || !input.trim()) return null;
+      const text = input.trim();
+      const iframeMatch = text.match(/<iframe[^>]*\ssrc\s*=\s*["']([^"']+)["']/i);
+      if (iframeMatch && iframeMatch[1]) {
+        let src = iframeMatch[1].replace(/&amp;/g, '&');
+        const idMatch = src.match(/\/embed\/([a-zA-Z0-9_-]{11})/);
+        if (idMatch) return { videoId: idMatch[1], embedUrl: `https://www.youtube.com/embed/${idMatch[1]}?rel=0`, embedCode: true };
+        return { videoId: null, embedUrl: src, embedCode: true };
+      }
+      const patterns = [
+        /youtu\.be\/([a-zA-Z0-9_-]{11})/,
+        /youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/,
+        /youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/,
+        /youtube\.com\/live\/([a-zA-Z0-9_-]{11})/,
+        /youtube\.com\/v\/([a-zA-Z0-9_-]{11})/,
+        /[?&]v=([a-zA-Z0-9_-]{11})/,
+      ];
+      for (const re of patterns) {
+        const m = text.match(re);
+        if (m && m[1]) return { videoId: m[1], embedUrl: `https://www.youtube.com/embed/${m[1]}?rel=0`, embedCode: false };
+      }
+      if (/^[a-zA-Z0-9_-]{11}$/.test(text)) return { videoId: text, embedUrl: `https://www.youtube.com/embed/${text}?rel=0`, embedCode: false };
+      return { error: 'unknown' };
+    }
+    function promptYoutubeUrl(objId) {
+      const obj = state.objects.find((o) => o.id === objId);
+      if (!obj) return;
+      const input = prompt('Cole o CÓDIGO DE INCORPORAÇÃO do YouTube ou o link:', obj.data.url || '');
+      if (input === null || !input.trim()) return;
+      const result = parseYoutubeInput(input.trim());
+      if (!result || result.error) { alert('Não consegui interpretar o código.'); return; }
+      obj.data.url = result.videoId ? `https://www.youtube.com/watch?v=${result.videoId}` : result.embedUrl;
+      obj.data.embedUrl = result.embedUrl;
+      obj.data.videoId = result.videoId;
+      renderObjects();
+      selectObject(objId);
+    }
+
+    /* =====================================================================
+       CÂMERA
+       ===================================================================== */
+    function applyCamera() {
+      const { x, y, zoom } = state.camera;
+      world.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
+      viewport.style.backgroundSize = `${GRID_SIZE * zoom}px ${GRID_SIZE * zoom}px`;
+      viewport.style.backgroundPosition = `${x}px ${y}px`;
+      zoomLabel.textContent = Math.round(zoom * 100) + '%';
+      if (floatingToolbar && !floatingToolbar.classList.contains('hidden')) updateFloatingToolbar();
+      if (tableConfigToolbar && !tableConfigToolbar.classList.contains('hidden')) updateTableConfigToolbarPosition();
+    }
+
+    let isPanning = false;
+    let panStart = { clientX: 0, clientY: 0, camX: 0, camY: 0 };
+
+    viewport.addEventListener('mousedown', (e) => {
+      if (e.button !== 2) return;
+      e.preventDefault();
+      isPanning = true;
+      panStart = { clientX: e.clientX, clientY: e.clientY, camX: state.camera.x, camY: state.camera.y };
+      viewport.style.cursor = 'grabbing';
+      hideFloatingToolbar();
+      hideTableConfigToolbar();
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!isPanning) return;
+      state.camera.x = panStart.camX + (e.clientX - panStart.clientX);
+      state.camera.y = panStart.camY + (e.clientY - panStart.clientY);
+      applyCamera();
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 2 && isPanning) { isPanning = false; viewport.style.cursor = 'default'; }
+    });
+    viewport.addEventListener('contextmenu', (e) => e.preventDefault());
+    viewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const rect = viewport.getBoundingClientRect();
+      const screenX = e.clientX - rect.left;
+      const screenY = e.clientY - rect.top;
+      const delta = Math.max(-100, Math.min(100, e.deltaY));
+      const factor = Math.exp(-delta * 0.002);
+      const newZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, state.camera.zoom * factor));
+      if (newZoom === state.camera.zoom) return;
+      const worldX = (screenX - state.camera.x) / state.camera.zoom;
+      const worldY = (screenY - state.camera.y) / state.camera.zoom;
+      state.camera.x = screenX - worldX * newZoom;
+      state.camera.y = screenY - worldY * newZoom;
+      state.camera.zoom = newZoom;
+      applyCamera();
+    }, { passive: false });
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      state.camera = { x: 0, y: 0, zoom: 1 };
+      applyCamera();
+    });
+
+    /* =====================================================================
+       CRIAÇÃO
+       ===================================================================== */
+    function makeObject(type, worldX, worldY) {
+      const id = 'obj_' + Math.random().toString(36).slice(2, 9);
+      const base = { id, type, title: defaultTitle(type), x: worldX, y: worldY };
+
+      if (type === 'table') {
+        const rows = 3, cols = 3;
+        return { ...base, width: 380, height: 220, data: { rows, cols, cells: Array.from({ length: rows }, () => Array(cols).fill('')), firstRowHeader: false, firstColHeader: false } };
+      }
+      if (type === 'note') return { ...base, width: 260, height: 190, data: { html: '', text: '' } };
+      if (type === 'checklist') return { ...base, width: 280, height: 220, data: { items: [{ html: '', text: '', checked: false }] } };
+      if (type === 'calendar') {
+        const now = new Date();
+        return { ...base, width: 340, height: 440, data: { viewYear: now.getFullYear(), viewMonth: now.getMonth(), mode: 'single', selectedDate: null, startDate: null, endDate: null } };
+      }
+      if (type === 'image') return { ...base, width: 320, height: 240, data: { src: null, imageKey: null, externalUrl: null } };
+      if (type === 'gallery') return { ...base, width: 360, height: 400, data: { columns: 3, images: [] } };
+      if (type === 'map') return { ...base, width: 400, height: 300, data: { url: null, embedUrl: null } };
+      if (type === 'youtube') return { ...base, width: 480, height: 300, data: { url: null, embedUrl: null, videoId: null } };
+      return { ...base, width: 300, height: 140, data: { html: '', text: '' } };
+    }
+
+    /* =====================================================================
+       IMAGEM — load (objeto image)
+       ===================================================================== */
+    async function loadImageFromFile(file, objId) {
+      const obj = state.objects.find((o) => o.id === objId);
+      if (!obj) return;
+      if (obj.data.src && obj.data.src.startsWith('blob:')) URL.revokeObjectURL(obj.data.src);
+      if (obj.data.imageKey && state.images.has(obj.data.imageKey)) {
+        if (!isImageKeyUsedElsewhere(obj.data.imageKey, objId)) state.images.delete(obj.data.imageKey);
+      }
+      const ext = extFromName(file.name);
+      const imageKey = 'img_' + Math.random().toString(36).slice(2, 11) + '.' + ext;
+      const url = URL.createObjectURL(file);
+      state.images.set(imageKey, file);
+      obj.data.imageKey = imageKey;
+      obj.data.src = url;
+      obj.data.externalUrl = null;
+      obj.data.loading = false;
+      try {
+        const dim = await new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
+          img.onerror = () => resolve(null);
+          img.src = url;
+        });
+        if (dim && dim.w > 0 && dim.h > 0) {
+          const ratio = dim.w / dim.h;
+          const maxW = 400;
+          obj.width = Math.min(maxW, dim.w);
+          obj.height = Math.round(obj.width / ratio);
+        }
+      } catch (e) {}
+      renderObjects();
+      selectObject(objId);
+    }
+    async function loadImageFromUrl(url, objId) {
+      const obj = state.objects.find((o) => o.id === objId);
+      if (!obj) return;
+      obj.data.loading = true;
+      obj.data.src = null;
+      renderObjects();
+      selectObject(objId);
+      let blob = null;
+      try {
+        const res = await fetch(url, { mode: 'cors' });
+        if (res.ok) blob = await res.blob();
+      } catch (e) {}
+      if (!blob) {
+        try {
+          const cleanUrl = url.replace(/^https?:\/\//, '');
+          const res = await fetch(`https://images.weserv.nl/?url=${cleanUrl}`);
+          if (res.ok) blob = await res.blob();
+        } catch (e) {}
+      }
+      if (!blob) {
+        obj.data.loading = false;
+        obj.data.src = null;
+        renderObjects();
+        alert('Não foi possível carregar a imagem.');
+        return;
+      }
+      const ext = extFromMime(blob.type);
+      const imageKey = 'img_' + Math.random().toString(36).slice(2, 11) + '.' + ext;
+      const localUrl = URL.createObjectURL(blob);
+      state.images.set(imageKey, blob);
+      obj.data.imageKey = imageKey;
+      obj.data.src = localUrl;
+      obj.data.externalUrl = null;
+      obj.data.loading = false;
+      try {
+        const dim = await new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
+          img.onerror = () => resolve(null);
+          img.src = localUrl;
+        });
+        if (dim && dim.w > 0 && dim.h > 0) {
+          const ratio = dim.w / dim.h;
+          const maxW = 400;
+          obj.width = Math.min(maxW, dim.w);
+          obj.height = Math.round(obj.width / ratio);
+        }
+      } catch (e) {}
+      renderObjects();
+      selectObject(objId);
+    }
+    function openImageFilePicker(objId) {
+      pendingImageObjId = objId;
+      imageFileInput.value = '';
+      imageFileInput.click();
+    }
+    imageFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      const objId = pendingImageObjId;
+      pendingImageObjId = null;
+      if (!file || !objId) return;
+      await loadImageFromFile(file, objId);
+    });
+
+    /* =====================================================================
+       GALERIA — helpers
+       ===================================================================== */
+    function openGalleryFilePicker(objId) {
+      pendingGalleryObjId = objId;
+      galleryFileInput.value = '';
+      galleryFileInput.click();
+    }
+
+    async function addImageToGallery(objId, blobOrFile) {
+      const obj = state.objects.find((o) => o.id === objId);
+      if (!obj) return;
+      if (!Array.isArray(obj.data.images)) obj.data.images = [];
+
+      const ext = (blobOrFile && blobOrFile.name) ? extFromName(blobOrFile.name) : extFromMime(blobOrFile.type || 'image/png');
+      const key = 'img_' + Math.random().toString(36).slice(2, 11) + '.' + ext;
+      const src = URL.createObjectURL(blobOrFile);
+      state.images.set(key, blobOrFile);
+      obj.data.images.push({ imageKey: key, src, externalUrl: null });
+    }
+
+    async function addImageFromUrlToGallery(objId, url) {
+      let blob = null;
+      try {
+        const res = await fetch(url, { mode: 'cors' });
+        if (res.ok) blob = await res.blob();
+      } catch (e) {}
+      if (!blob) {
+        try {
+          const cleanUrl = url.replace(/^https?:\/\//, '');
+          const res = await fetch(`https://images.weserv.nl/?url=${cleanUrl}`);
+          if (res.ok) blob = await res.blob();
+        } catch (e) {}
+      }
+      if (!blob) {
+        alert('Não foi possível carregar a imagem.\n\nDica: use um link direto (ex: https://i.pinimg.com/...jpg) ou importe do PC.');
+        return false;
+      }
+      await addImageToGallery(objId, blob);
+      return true;
+    }
+
+    function promptGalleryLink(objId) {
+      const url = prompt('Cole o link da imagem (Pinterest, etc):\n(ex: https://i.pinimg.com/...jpg)');
+      if (!url || !url.trim()) return;
+      (async () => {
+        const ok = await addImageFromUrlToGallery(objId, url.trim());
+        if (ok) { renderObjects(); selectObject(objId); }
+      })();
+    }
+
+    galleryFileInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      const objId = pendingGalleryObjId;
+      pendingGalleryObjId = null;
+      if (!files.length || !objId) return;
+      for (const file of files) {
+        await addImageToGallery(objId, file);
+      }
+      renderObjects();
+      selectObject(objId);
+    });
+
+    function removeGalleryImage(objId, idx) {
+      const obj = state.objects.find((o) => o.id === objId);
+      if (!obj || !Array.isArray(obj.data.images)) return;
+      const img = obj.data.images[idx];
+      if (!img) return;
+
+      if (img.imageKey && state.images.has(img.imageKey)) {
+        if (!isImageKeyUsedElsewhere(img.imageKey, objId)) {
+          // Also check other items in same gallery (except the one being removed)
+          const usedInSameGallery = obj.data.images.some((it, j) => j !== idx && it.imageKey === img.imageKey);
+          if (!usedInSameGallery) state.images.delete(img.imageKey);
+        }
+      }
+      if (img.src && img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+
+      obj.data.images.splice(idx, 1);
+      renderObjects();
+      selectObject(objId);
+    }
+
+    /* =====================================================================
+       RENDER
+       ===================================================================== */
+    function renderObjects() {
+      world.innerHTML = '';
+      for (const obj of state.objects) world.appendChild(buildObjectEl(obj));
+      applySelectionVisuals();
+      applyRowColHighlights();
+      if (state.selectedRow || state.selectedCol) showTableConfigToolbar(state.selectedRow ? 'row' : 'col');
+      else hideTableConfigToolbar();
+      markDirty();
+    }
+
+    function buildObjectEl(obj) {
+      const el = document.createElement('div');
+      el.className = 'canvas-object';
+      el.dataset.id = obj.id;
+      el.dataset.type = obj.type;
+      el.style.left = obj.x + 'px';
+      el.style.top = obj.y + 'px';
+      el.style.width = obj.width + 'px';
+      el.style.height = obj.height + 'px';
+
+      const header = document.createElement('div');
+      header.className = 'drag-handle';
+      const title = document.createElement('span');
+      title.className = 'title-text';
+      title.textContent = obj.title || defaultTitle(obj.type);
+      header.appendChild(title);
+
+      const actions = document.createElement('div');
+      actions.className = 'header-actions';
+      const hasReplaceImage = obj.type === 'image';
+      const hasReplaceMap = obj.type === 'map' && !!obj.data.embedUrl;
+      const hasReplaceVideo = obj.type === 'youtube' && !!obj.data.embedUrl;
+      actions.innerHTML = `
+        <button class="icon-btn" data-action="edit-title" title="Editar título"><span class="material-symbols-outlined">edit</span></button>
+        ${hasReplaceImage ? `<button class="icon-btn" data-action="replace-image" title="Trocar imagem"><span class="material-symbols-outlined">image</span></button>` : ''}
+        ${hasReplaceMap ? `<button class="icon-btn" data-action="replace-map" title="Trocar localização"><span class="material-symbols-outlined">pin_drop</span></button>` : ''}
+        ${hasReplaceVideo ? `<button class="icon-btn" data-action="replace-video" title="Trocar vídeo"><span class="material-symbols-outlined">smart_display</span></button>` : ''}
+        <button class="icon-btn" data-action="duplicate" title="Duplicar"><span class="material-symbols-outlined">content_copy</span></button>
+        <button class="icon-btn" data-action="delete" title="Excluir"><span class="material-symbols-outlined">delete</span></button>
+      `;
+      actions.addEventListener('mousedown', (e) => e.stopPropagation());
+      actions.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        e.stopPropagation();
+        const a = btn.dataset.action;
+        if (a === 'edit-title') editObjectTitle(obj.id);
+        else if (a === 'duplicate') duplicateObject(obj.id);
+        else if (a === 'delete') deleteObject(obj.id);
+        else if (a === 'replace-image') replaceImage(obj.id);
+        else if (a === 'replace-map') promptMapUrl(obj.id);
+        else if (a === 'replace-video') promptYoutubeUrl(obj.id);
+      });
+      header.appendChild(actions);
+      el.appendChild(header);
+
+      if (obj.type === 'note') el.appendChild(buildNoteToolbar(obj));
+      else if (obj.type === 'table') el.appendChild(buildTableToolbar(obj));
+      else if (obj.type === 'checklist') el.appendChild(buildChecklistToolbar(obj));
+      else if (obj.type === 'gallery') el.appendChild(buildGalleryToolbar(obj));
+
+      const content = document.createElement('div');
+      content.className = 'content';
+      if (obj.type === 'table') content.appendChild(buildTableEl(obj));
+      else if (obj.type === 'note') content.appendChild(buildNoteEl(obj));
+      else if (obj.type === 'text') content.appendChild(buildTextEl(obj));
+      else if (obj.type === 'checklist') content.appendChild(buildChecklistEl(obj));
+      else if (obj.type === 'calendar') content.appendChild(buildCalendarEl(obj));
+      else if (obj.type === 'image') content.appendChild(buildImageEl(obj));
+      else if (obj.type === 'gallery') content.appendChild(buildGalleryEl(obj));
+      else if (obj.type === 'map') content.appendChild(buildMapEl(obj));
+      else if (obj.type === 'youtube') content.appendChild(buildYoutubeEl(obj));
+      el.appendChild(content);
+
+      el.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        selectObject(obj.id);
+        if (e.target.closest('[contenteditable], textarea, input, button, select, .resize-handle')) return;
+        if (e.target.closest('.drag-handle')) startDrag(e, obj.id);
+      });
+
+      return el;
+    }
+
+    /* ===== TABELA ===== */
+    function buildTableEl(obj) {
+      const wrap = document.createElement('div');
+      wrap.className = 'table-wrap';
+      const table = document.createElement('table');
+      const colgroup = document.createElement('colgroup');
+      const gutterCol = document.createElement('col');
+      gutterCol.className = 'col-gutter';
+      colgroup.appendChild(gutterCol);
+      for (let c = 0; c < obj.data.cols; c++) colgroup.appendChild(document.createElement('col'));
+      table.appendChild(colgroup);
+      const thead = document.createElement('thead');
+      const headerTr = document.createElement('tr');
+      const corner = document.createElement('th');
+      corner.className = 'corner-cell';
+      headerTr.appendChild(corner);
+      for (let c = 0; c < obj.data.cols; c++) {
+        const th = document.createElement('th');
+        th.className = 'col-gutter';
+        const btn = document.createElement('button');
+        btn.className = 'handle-btn col-handle';
+        btn.dataset.col = c;
+        btn.textContent = '⋮';
+        btn.title = 'Selecionar coluna';
+        btn.addEventListener('mousedown', (e) => e.stopPropagation());
+        btn.addEventListener('click', (e) => { e.stopPropagation(); selectCol(obj.id, c); });
+        th.appendChild(btn);
+        headerTr.appendChild(th);
+      }
+      thead.appendChild(headerTr);
+      table.appendChild(thead);
+      const tbody = document.createElement('tbody');
+      for (let r = 0; r < obj.data.rows; r++) {
+        const tr = document.createElement('tr');
+        const rowHandleTd = document.createElement('td');
+        rowHandleTd.className = 'row-gutter';
+        const rowBtn = document.createElement('button');
+        rowBtn.className = 'handle-btn row-handle';
+        rowBtn.dataset.row = r;
+        rowBtn.textContent = '⋯';
+        rowBtn.title = 'Selecionar linha';
+        rowBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+        rowBtn.addEventListener('click', (e) => { e.stopPropagation(); selectRow(obj.id, r); });
+        rowHandleTd.appendChild(rowBtn);
+        tr.appendChild(rowHandleTd);
+        for (let c = 0; c < obj.data.cols; c++) {
+          const isHeader = (r === 0 && obj.data.firstRowHeader) || (c === 0 && obj.data.firstColHeader);
+          const cell = document.createElement(isHeader ? 'th' : 'td');
+          cell.contentEditable = 'true';
+          cell.textContent = (obj.data.cells[r] && obj.data.cells[r][c]) || '';
+          cell.dataset.row = r;
+          cell.dataset.col = c;
+          cell.addEventListener('input', () => {
+            if (!obj.data.cells[r]) obj.data.cells[r] = [];
+            obj.data.cells[r][c] = cell.textContent;
+          });
+          tr.appendChild(cell);
+        }
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      wrap.appendChild(table);
+      return wrap;
+    }
+    function buildTableToolbar(obj) {
+      const toolbar = document.createElement('div');
+      toolbar.className = 'object-toolbar';
+      toolbar.innerHTML = `
+        <button class="tool-btn" data-action="add-row">+ Linha</button>
+        <button class="tool-btn" data-action="add-col">+ Coluna</button>
+        <button class="tool-btn" data-action="toggle-h-row">H Linha</button>
+        <button class="tool-btn" data-action="toggle-h-col">H Coluna</button>
+      `;
+      toolbar.addEventListener('mousedown', (e) => e.stopPropagation());
+      toolbar.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        e.stopPropagation();
+        const a = btn.dataset.action;
+        if (a === 'add-row') { obj.data.rows += 1; obj.data.cells.push(Array(obj.data.cols).fill('')); renderObjects(); selectObject(obj.id); }
+        else if (a === 'add-col') { obj.data.cols += 1; for (const row of obj.data.cells) row.push(''); renderObjects(); selectObject(obj.id); }
+        else if (a === 'toggle-h-row') { obj.data.firstRowHeader = !obj.data.firstRowHeader; renderObjects(); selectObject(obj.id); }
+        else if (a === 'toggle-h-col') { obj.data.firstColHeader = !obj.data.firstColHeader; renderObjects(); selectObject(obj.id); }
+      });
+      return toolbar;
+    }
+
+    /* ===== NOTA / TEXTO ===== */
+    function buildNoteEl(obj) {
+      if (typeof obj.data.html !== 'string') obj.data.html = escapeHtml(obj.data.text || '');
+      if (typeof obj.data.text !== 'string') obj.data.text = '';
+      const div = document.createElement('div');
+      div.className = 'note-content';
+      div.contentEditable = 'true';
+      div.innerHTML = obj.data.html;
+      div.addEventListener('input', () => { obj.data.html = div.innerHTML; obj.data.text = div.textContent; });
+      return div;
+    }
+    function buildNoteToolbar(obj) {
+      const toolbar = document.createElement('div');
+      toolbar.className = 'object-toolbar';
+      toolbar.innerHTML = `
+        <button class="tool-btn" data-cmd="bold"><b>B</b></button>
+        <button class="tool-btn" data-cmd="italic"><i>I</i></button>
+        <select class="tool-select" data-cmd="fontSize"><option value="" disabled selected>Tam.</option><option value="1">Pequeno</option><option value="3">Normal</option><option value="5">Grande</option><option value="7">Enorme</option></select>
+        <button class="tool-btn" data-cmd="insertUnorderedList">•</button>
+      `;
+      let localRange = null;
+      toolbar.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button')) { e.preventDefault(); return; }
+        if (e.target.closest('select')) {
+          try { const s = window.getSelection(); if (s.rangeCount > 0) localRange = s.getRangeAt(0).cloneRange(); } catch (err) {}
+        }
+      });
+      toolbar.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-cmd]');
+        if (!btn) return;
+        e.preventDefault();
+        const ce = toolbar.closest('.canvas-object').querySelector('[contenteditable="true"]');
+        if (!ce) return;
+        if (document.activeElement !== ce) {
+          ce.focus();
+          const r = document.createRange();
+          r.selectNodeContents(ce); r.collapse(false);
+          const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+        }
+        document.execCommand(btn.dataset.cmd, false, null);
+        ce.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      toolbar.addEventListener('change', (e) => {
+        const sel = e.target.closest('select[data-cmd="fontSize"]');
+        if (!sel || !sel.value) return;
+        const ce = toolbar.closest('.canvas-object').querySelector('[contenteditable="true"]');
+        if (!ce) return;
+        ce.focus();
+        if (localRange) { const s = window.getSelection(); s.removeAllRanges(); s.addRange(localRange); }
+        document.execCommand('fontSize', false, sel.value);
+        ce.dispatchEvent(new Event('input', { bubbles: true }));
+        sel.value = ''; localRange = null;
+      });
+      return toolbar;
+    }
+    function buildTextEl(obj) {
+      if (typeof obj.data.html !== 'string') obj.data.html = escapeHtml(obj.data.text || '');
+      if (typeof obj.data.text !== 'string') obj.data.text = '';
+      const div = document.createElement('div');
+      div.className = 'text-content';
+      div.contentEditable = 'true';
+      div.innerHTML = obj.data.html;
+      div.addEventListener('input', () => { obj.data.html = div.innerHTML; obj.data.text = div.textContent; });
+      return div;
+    }
+
+    /* ===== CHECKLIST ===== */
+    function buildChecklistEl(obj) {
+      if (!Array.isArray(obj.data.items) || obj.data.items.length === 0) obj.data.items = [{ html: '', text: '', checked: false }];
+      const wrap = document.createElement('div');
+      wrap.className = 'checklist-wrap';
+      obj.data.items.forEach((item, index) => {
+        const row = document.createElement('div');
+        row.className = 'checklist-item' + (item.checked ? ' checked' : '');
+        row.dataset.index = index;
+        const checkbox = document.createElement('button');
+        checkbox.type = 'button';
+        checkbox.className = 'checklist-checkbox';
+        checkbox.innerHTML = `<span class="material-symbols-outlined" style="font-size:18px">${item.checked ? 'check_box' : 'check_box_outline_blank'}</span>`;
+        checkbox.addEventListener('mousedown', (e) => e.stopPropagation());
+        checkbox.addEventListener('click', (e) => {
+          e.stopPropagation();
+          item.checked = !item.checked;
+          row.classList.toggle('checked', item.checked);
+          checkbox.innerHTML = `<span class="material-symbols-outlined" style="font-size:18px">${item.checked ? 'check_box' : 'check_box_outline_blank'}</span>`;
+          markDirty();
+        });
+        row.appendChild(checkbox);
+        const content = document.createElement('div');
+        content.className = 'checklist-content';
+        content.contentEditable = 'true';
+        content.innerHTML = typeof item.html === 'string' ? item.html : escapeHtml(item.text || '');
+        content.addEventListener('input', () => { item.html = content.innerHTML; item.text = content.textContent; });
+        content.addEventListener('focusin', () => {
+          wrap.querySelectorAll('.checklist-item').forEach((r) => r.classList.remove('active'));
+          row.classList.add('active');
+        });
+        content.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            obj.data.items.splice(index + 1, 0, { html: '', text: '', checked: false });
+            renderObjects(); selectObject(obj.id);
+            setTimeout(() => {
+              const nc = world.querySelector(`.canvas-object[data-id="${obj.id}"] .checklist-item[data-index="${index + 1}"] .checklist-content`);
+              if (nc) { nc.focus(); const r = document.createRange(); r.selectNodeContents(nc); r.collapse(true); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }
+            }, 0);
+          }
+          if (e.key === 'Backspace' && (content.textContent || '').trim() === '' && obj.data.items.length > 1) {
+            e.preventDefault();
+            obj.data.items.splice(index, 1);
+            renderObjects(); selectObject(obj.id);
+            setTimeout(() => {
+              const pi = Math.max(0, index - 1);
+              const pc = world.querySelector(`.canvas-object[data-id="${obj.id}"] .checklist-item[data-index="${pi}"] .checklist-content`);
+              if (pc) { pc.focus(); const r = document.createRange(); r.selectNodeContents(pc); r.collapse(false); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }
+            }, 0);
+          }
+        });
+        row.appendChild(content);
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'checklist-remove';
+        removeBtn.innerHTML = `<span class="material-symbols-outlined" style="font-size:14px">close</span>`;
+        removeBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+        removeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (obj.data.items.length <= 1) obj.data.items[0] = { html: '', text: '', checked: false };
+          else obj.data.items.splice(index, 1);
+          renderObjects(); selectObject(obj.id);
+        });
+        row.appendChild(removeBtn);
+        wrap.appendChild(row);
+      });
+      return wrap;
+    }
+    function buildChecklistToolbar(obj) {
+      const toolbar = document.createElement('div');
+      toolbar.className = 'object-toolbar';
+      toolbar.innerHTML = `
+        <button class="tool-btn" data-cmd="bold"><b>B</b></button>
+        <button class="tool-btn" data-cmd="italic"><i>I</i></button>
+        <select class="tool-select" data-cmd="fontSize"><option value="" disabled selected>Tam.</option><option value="1">Pequeno</option><option value="3">Normal</option><option value="5">Grande</option><option value="7">Enorme</option></select>
+        <div style="flex:1"></div>
+        <button class="tool-btn" data-action="add-item"><span class="material-symbols-outlined" style="font-size:14px;vertical-align:middle">add</span> Item</button>
+      `;
+      let localRange = null;
+      const getActiveContent = () => {
+        const root = toolbar.closest('.canvas-object');
+        return root.querySelector('.checklist-content:focus') || root.querySelector('.checklist-item.active .checklist-content') || root.querySelector('.checklist-content');
+      };
+      toolbar.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button')) { e.preventDefault(); return; }
+        if (e.target.closest('select')) { try { const s = window.getSelection(); if (s.rangeCount > 0) localRange = s.getRangeAt(0).cloneRange(); } catch (err) {} }
+      });
+      toolbar.addEventListener('click', (e) => {
+        const cmdBtn = e.target.closest('button[data-cmd]');
+        if (cmdBtn) {
+          e.preventDefault();
+          const ce = getActiveContent(); if (!ce) return;
+          if (document.activeElement !== ce) { ce.focus(); const r = document.createRange(); r.selectNodeContents(ce); r.collapse(false); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }
+          document.execCommand(cmdBtn.dataset.cmd, false, null);
+          ce.dispatchEvent(new Event('input', { bubbles: true }));
+          return;
+        }
+        const actionBtn = e.target.closest('button[data-action]');
+        if (actionBtn && actionBtn.dataset.action === 'add-item') {
+          e.preventDefault();
+          obj.data.items.push({ html: '', text: '', checked: false });
+          renderObjects(); selectObject(obj.id);
+          setTimeout(() => {
+            const li = obj.data.items.length - 1;
+            const nc = world.querySelector(`.canvas-object[data-id="${obj.id}"] .checklist-item[data-index="${li}"] .checklist-content`);
+            if (nc) { nc.focus(); const r = document.createRange(); r.selectNodeContents(nc); r.collapse(true); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }
+          }, 0);
+        }
+      });
+      toolbar.addEventListener('change', (e) => {
+        const sel = e.target.closest('select[data-cmd="fontSize"]');
+        if (!sel || !sel.value) return;
+        const ce = getActiveContent(); if (!ce) return;
+        ce.focus();
+        if (localRange) { const s = window.getSelection(); s.removeAllRanges(); s.addRange(localRange); }
+        document.execCommand('fontSize', false, sel.value);
+        ce.dispatchEvent(new Event('input', { bubbles: true }));
+        sel.value = ''; localRange = null;
+      });
+      return toolbar;
+    }
+
+    /* ===== CALENDÁRIO ===== */
+    function buildCalendarEl(obj) {
+      const wrap = document.createElement('div');
+      wrap.className = 'calendar-wrap';
+      const modeRow = document.createElement('div');
+      modeRow.className = 'calendar-mode-row';
+      [['single', 'Dia'], ['period', 'Período']].forEach(([m, label]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'calendar-mode-btn' + (obj.data.mode === m ? ' active' : '');
+        btn.textContent = label;
+        btn.addEventListener('mousedown', (e) => e.stopPropagation());
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (obj.data.mode === m) return;
+          obj.data.mode = m;
+          renderObjects(); selectObject(obj.id);
+        });
+        modeRow.appendChild(btn);
+      });
+      wrap.appendChild(modeRow);
+      const navRow = document.createElement('div');
+      navRow.className = 'calendar-nav-row';
+      const prevBtn = document.createElement('button');
+      prevBtn.type = 'button'; prevBtn.className = 'calendar-nav-btn';
+      prevBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:16px">chevron_left</span>';
+      prevBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+      prevBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (obj.data.viewMonth === 0) { obj.data.viewMonth = 11; obj.data.viewYear--; }
+        else obj.data.viewMonth--;
+        renderObjects(); selectObject(obj.id);
+      });
+      navRow.appendChild(prevBtn);
+      const title = document.createElement('div');
+      title.className = 'calendar-title';
+      title.textContent = `${MONTHS[obj.data.viewMonth]} ${obj.data.viewYear}`;
+      navRow.appendChild(title);
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button'; nextBtn.className = 'calendar-nav-btn';
+      nextBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:16px">chevron_right</span>';
+      nextBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+      nextBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (obj.data.viewMonth === 11) { obj.data.viewMonth = 0; obj.data.viewYear++; }
+        else obj.data.viewMonth++;
+        renderObjects(); selectObject(obj.id);
+      });
+      navRow.appendChild(nextBtn);
+      wrap.appendChild(navRow);
+
+      const grid = document.createElement('div');
+      grid.className = 'calendar-grid';
+      WEEKDAYS_SHORT.forEach((w) => {
+        const el = document.createElement('div');
+        el.className = 'calendar-weekday';
+        el.textContent = w;
+        grid.appendChild(el);
+      });
+
+      const year = obj.data.viewYear, month = obj.data.viewMonth;
+      const firstDay = new Date(year, month, 1);
+      const startDayOfWeek = firstDay.getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const daysInPrevMonth = new Date(year, month, 0).getDate();
+      const today = new Date();
+      const todayIso = isoFromDate(today);
+      let rangeStartIso = null, rangeEndIso = null;
+      if (obj.data.mode === 'period' && obj.data.startDate) {
+        rangeStartIso = obj.data.startDate;
+        rangeEndIso = obj.data.endDate || obj.data.startDate;
+        if (rangeStartIso > rangeEndIso) { const t = rangeStartIso; rangeStartIso = rangeEndIso; rangeEndIso = t; }
+      }
+      for (let i = startDayOfWeek - 1; i >= 0; i--) {
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'calendar-day other-month';
+        cell.textContent = daysInPrevMonth - i;
+        grid.appendChild(cell);
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${year}-${pad2(month + 1)}-${pad2(d)}`;
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'calendar-day';
+        cell.textContent = d;
+        if (iso === todayIso) cell.classList.add('today');
+        if (obj.data.mode === 'single') {
+          if (obj.data.selectedDate === iso) cell.classList.add('selected');
+        } else {
+          if (rangeStartIso && iso === rangeStartIso && iso === rangeEndIso) cell.classList.add('range-start', 'range-end');
+          else if (rangeStartIso && iso === rangeStartIso) cell.classList.add('range-start');
+          else if (rangeEndIso && iso === rangeEndIso) cell.classList.add('range-end');
+          else if (rangeStartIso && rangeEndIso && iso > rangeStartIso && iso < rangeEndIso) cell.classList.add('in-range');
+        }
+        cell.addEventListener('mousedown', (e) => e.stopPropagation());
+        cell.addEventListener('click', (e) => {
+          e.stopPropagation();
+          handleCalendarDayClick(obj, iso);
+        });
+        grid.appendChild(cell);
+      }
+      const totalCells = startDayOfWeek + daysInMonth;
+      const remaining = (7 - (totalCells % 7)) % 7;
+      for (let i = 1; i <= remaining; i++) {
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'calendar-day other-month';
+        cell.textContent = i;
+        grid.appendChild(cell);
+      }
+      wrap.appendChild(grid);
+
+      const info = document.createElement('div');
+      info.className = 'calendar-info';
+      info.innerHTML = buildCalendarInfoHtml(obj);
+      const clearBtn = document.createElement('button');
+      clearBtn.type = 'button'; clearBtn.className = 'calendar-clear';
+      clearBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:14px">close</span>';
+      clearBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+      clearBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        obj.data.selectedDate = null; obj.data.startDate = null; obj.data.endDate = null;
+        renderObjects(); selectObject(obj.id);
+      });
+      info.appendChild(clearBtn);
+      wrap.appendChild(info);
+      return wrap;
+    }
+    function handleCalendarDayClick(obj, iso) {
+      if (obj.data.mode === 'single') obj.data.selectedDate = iso;
+      else {
+        if (!obj.data.startDate || (obj.data.startDate && obj.data.endDate)) { obj.data.startDate = iso; obj.data.endDate = null; }
+        else {
+          if (iso < obj.data.startDate) { obj.data.endDate = obj.data.startDate; obj.data.startDate = iso; }
+          else obj.data.endDate = iso;
+        }
+      }
+      renderObjects(); selectObject(obj.id);
+    }
+    function buildCalendarInfoHtml(obj) {
+      if (obj.data.mode === 'single') {
+        if (!obj.data.selectedDate) return '<span style="color:#94a3b8">Clique em um dia para selecionar</span>';
+        const d = dateFromIso(obj.data.selectedDate);
+        return `<span><span class="dow">${WEEKDAYS_FULL[d.getDay()]}</span><strong>${pad2(d.getDate())} de ${MONTHS[d.getMonth()]} de ${d.getFullYear()}</strong></span>`;
+      }
+      if (!obj.data.startDate) return '<span style="color:#94a3b8">Clique no dia inicial do período</span>';
+      if (!obj.data.endDate) {
+        const s = dateFromIso(obj.data.startDate);
+        return `<span><span class="dow">${WEEKDAYS_FULL[s.getDay()]}</span><strong>${pad2(s.getDate())} de ${MONTHS[s.getMonth()]}</strong> <span style="color:#94a3b8">— clique no dia final</span></span>`;
+      }
+      const s = dateFromIso(obj.data.startDate);
+      const e = dateFromIso(obj.data.endDate);
+      const sD = WEEKDAYS_FULL[s.getDay()], eD = WEEKDAYS_FULL[e.getDay()];
+      const sameMonth = s.getMonth() === e.getMonth() && s.getFullYear() === e.getFullYear();
+      const sameDay = sameMonth && s.getDate() === e.getDate();
+      let rangeText;
+      if (sameDay) rangeText = `${pad2(s.getDate())} de ${MONTHS[s.getMonth()]} de ${s.getFullYear()}`;
+      else if (sameMonth) rangeText = `${pad2(s.getDate())} a ${pad2(e.getDate())} de ${MONTHS[s.getMonth()]} de ${s.getFullYear()}`;
+      else rangeText = `${pad2(s.getDate())} de ${MONTHS[s.getMonth()]} a ${pad2(e.getDate())} de ${MONTHS[e.getMonth()]} de ${e.getFullYear()}`;
+      const dowText = sameDay ? sD : `${sD} a ${eD}`;
+      return `<span><span class="dow">${dowText}</span><strong>${rangeText}</strong></span>`;
+    }
+
+    /* ===== IMAGEM ===== */
+    function buildImageEl(obj) {
+      const wrap = document.createElement('div');
+      wrap.className = 'image-wrap';
+      if (obj.data.loading) {
+        wrap.innerHTML = `<div class="image-loading"><div class="spinner"></div><span>Carregando...</span></div>`;
+        return wrap;
+      }
+      if (!obj.data.src) {
+        const empty = document.createElement('div');
+        empty.className = 'image-empty';
+        const btnPC = document.createElement('button');
+        btnPC.className = 'image-option';
+        btnPC.innerHTML = `<span class="material-symbols-outlined" style="font-size:16px">upload</span> Importar do PC`;
+        btnPC.addEventListener('mousedown', (e) => e.stopPropagation());
+        btnPC.addEventListener('click', (e) => { e.stopPropagation(); openImageFilePicker(obj.id); });
+        empty.appendChild(btnPC);
+        const btnPin = document.createElement('button');
+        btnPin.className = 'image-option';
+        btnPin.innerHTML = `<span class="material-symbols-outlined" style="font-size:16px">link</span> Link do Pinterest`;
+        btnPin.addEventListener('mousedown', (e) => e.stopPropagation());
+        btnPin.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const url = prompt('Cole o link da imagem:');
+          if (url && url.trim()) loadImageFromUrl(url.trim(), obj.id);
+        });
+        empty.appendChild(btnPin);
+        wrap.appendChild(empty);
+      } else {
+        const img = document.createElement('img');
+        img.src = obj.data.src;
+        img.className = 'image-content';
+        img.draggable = false;
+        img.alt = obj.title || 'Imagem';
+        wrap.appendChild(img);
+      }
+      return wrap;
+    }
+    function replaceImage(objId) {
+      const obj = state.objects.find((o) => o.id === objId);
+      if (!obj) return;
+      if (obj.data.src && obj.data.src.startsWith('blob:')) URL.revokeObjectURL(obj.data.src);
+      if (obj.data.imageKey && state.images.has(obj.data.imageKey)) {
+        if (!isImageKeyUsedElsewhere(obj.data.imageKey, objId)) state.images.delete(obj.data.imageKey);
+      }
+      obj.data = { src: null, imageKey: null, externalUrl: null, loading: false };
+      renderObjects(); selectObject(objId);
+    }
+
+    /* ===== GALERIA ===== */
+    function buildGalleryEl(obj) {
+      const wrap = document.createElement('div');
+      wrap.className = 'gallery-wrap';
+      if (!Array.isArray(obj.data.images)) obj.data.images = [];
+
+      if (obj.data.images.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'gallery-empty';
+        const t = document.createElement('div');
+        t.className = 'gallery-empty-title';
+        t.textContent = 'Adicione imagens à galeria';
+        empty.appendChild(t);
+        const btnPC = document.createElement('button');
+        btnPC.className = 'image-option';
+        btnPC.innerHTML = `<span class="material-symbols-outlined" style="font-size:16px">upload</span> Importar do PC (múltiplas)`;
+        btnPC.addEventListener('mousedown', (e) => e.stopPropagation());
+        btnPC.addEventListener('click', (e) => { e.stopPropagation(); openGalleryFilePicker(obj.id); });
+        empty.appendChild(btnPC);
+        const btnPin = document.createElement('button');
+        btnPin.className = 'image-option';
+        btnPin.innerHTML = `<span class="material-symbols-outlined" style="font-size:16px">link</span> Link do Pinterest`;
+        btnPin.addEventListener('mousedown', (e) => e.stopPropagation());
+        btnPin.addEventListener('click', (e) => { e.stopPropagation(); promptGalleryLink(obj.id); });
+        empty.appendChild(btnPin);
+        wrap.appendChild(empty);
+        return wrap;
+      }
+
+      const grid = document.createElement('div');
+      grid.className = 'gallery-grid';
+      const cols = (Number.isInteger(obj.data.columns) && obj.data.columns >= 1 && obj.data.columns <= 6) ? obj.data.columns : 3;
+      grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+
+      obj.data.images.forEach((img, idx) => {
+        const item = document.createElement('div');
+        item.className = 'gallery-item';
+
+        const imgEl = document.createElement('img');
+        const src = img.src || img.externalUrl || '';
+        if (src) imgEl.src = src;
+        imgEl.draggable = false;
+        imgEl.alt = 'Imagem ' + (idx + 1);
+        imgEl.loading = 'lazy';
+        item.appendChild(imgEl);
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'gallery-remove';
+        removeBtn.title = 'Remover';
+        removeBtn.innerHTML = `<span class="material-symbols-outlined">close</span>`;
+        removeBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+        removeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          removeGalleryImage(obj.id, idx);
+        });
+        item.appendChild(removeBtn);
+
+        grid.appendChild(item);
+      });
+
+      const addTile = document.createElement('button');
+      addTile.type = 'button';
+      addTile.className = 'gallery-add';
+      addTile.innerHTML = `
+        <span class="material-symbols-outlined">add_photo_alternate</span>
+        <span>Adicionar</span>
+      `;
+      addTile.addEventListener('mousedown', (e) => e.stopPropagation());
+      addTile.addEventListener('click', (e) => { e.stopPropagation(); openGalleryFilePicker(obj.id); });
+      grid.appendChild(addTile);
+
+      wrap.appendChild(grid);
+      return wrap;
+    }
+    function buildGalleryToolbar(obj) {
+      const toolbar = document.createElement('div');
+      toolbar.className = 'object-toolbar';
+      const cols = (Number.isInteger(obj.data.columns) && obj.data.columns >= 1 && obj.data.columns <= 6) ? obj.data.columns : 3;
+      toolbar.innerHTML = `
+        <button class="tool-btn" data-action="import-gallery" title="Importar imagens do PC">
+          <span class="material-symbols-outlined" style="font-size:14px;vertical-align:middle">upload</span> Importar
+        </button>
+        <button class="tool-btn" data-action="link-gallery" title="Adicionar via link (Pinterest)">
+          <span class="material-symbols-outlined" style="font-size:14px;vertical-align:middle">link</span> Link
+        </button>
+        <div style="flex:1"></div>
+        <select class="tool-select" data-action="gallery-columns" title="Colunas">
+          <option value="1" ${cols===1?'selected':''}>1 col</option>
+          <option value="2" ${cols===2?'selected':''}>2 col</option>
+          <option value="3" ${cols===3?'selected':''}>3 col</option>
+          <option value="4" ${cols===4?'selected':''}>4 col</option>
+          <option value="5" ${cols===5?'selected':''}>5 col</option>
+        </select>
+      `;
+      toolbar.addEventListener('mousedown', (e) => e.stopPropagation());
+      toolbar.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        e.stopPropagation();
+        const a = btn.dataset.action;
+        if (a === 'import-gallery') openGalleryFilePicker(obj.id);
+        else if (a === 'link-gallery') promptGalleryLink(obj.id);
+      });
+      toolbar.addEventListener('change', (e) => {
+        const sel = e.target.closest('select[data-action="gallery-columns"]');
+        if (!sel) return;
+        const n = parseInt(sel.value, 10);
+        if (Number.isInteger(n) && n >= 1 && n <= 6) {
+          obj.data.columns = n;
+          renderObjects(); selectObject(obj.id);
+        }
+      });
+      return toolbar;
+    }
+
+    /* ===== MAPA ===== */
+    function buildMapEl(obj) {
+      const wrap = document.createElement('div');
+      wrap.className = 'map-wrap';
+      if (!obj.data.embedUrl) {
+        const empty = document.createElement('div');
+        empty.className = 'map-empty';
+        empty.innerHTML = `
+          <span class="material-symbols-outlined" style="font-size:32px;color:#94a3b8">location_on</span>
+          <p>Cole um link do Google Maps<br><small>Ex: https://www.google.com/maps/@-23.55,-46.63,15z</small><br><small>ou "Tóquio"</small></p>
+        `;
+        const btn = document.createElement('button');
+        btn.className = 'image-option';
+        btn.innerHTML = `<span class="material-symbols-outlined" style="font-size:16px">link</span> Inserir link do Google Maps`;
+        btn.addEventListener('mousedown', (e) => e.stopPropagation());
+        btn.addEventListener('click', (e) => { e.stopPropagation(); promptMapUrl(obj.id); });
+        empty.appendChild(btn);
+        wrap.appendChild(empty);
+      } else {
+        const iframe = document.createElement('iframe');
+        iframe.src = obj.data.embedUrl;
+        iframe.className = 'map-iframe';
+        iframe.setAttribute('loading', 'lazy');
+        iframe.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+        iframe.setAttribute('allowfullscreen', '');
+        wrap.appendChild(iframe);
+      }
+      return wrap;
+    }
+
+    /* ===== YOUTUBE ===== */
+    function buildYoutubeEl(obj) {
+      const wrap = document.createElement('div');
+      wrap.className = 'youtube-wrap';
+      if (!obj.data.embedUrl) {
+        const empty = document.createElement('div');
+        empty.className = 'map-empty';
+        empty.style.color = '#e2e8f0';
+        empty.innerHTML = `
+          <span class="material-symbols-outlined" style="font-size:40px;color:#f87171">smart_display</span>
+          <p style="color:#cbd5e1">Cole o <strong>código de incorporação</strong> do YouTube<br><small style="color:#94a3b8">Compartilhar → Incorporar → copiar o &lt;iframe&gt;</small></p>
+        `;
+        const btn = document.createElement('button');
+        btn.className = 'image-option';
+        btn.style.background = '#1e293b';
+        btn.style.color = '#e2e8f0';
+        btn.style.borderColor = '#334155';
+        btn.innerHTML = `<span class="material-symbols-outlined" style="font-size:16px">code</span> Incorporar vídeo`;
+        btn.addEventListener('mousedown', (e) => e.stopPropagation());
+        btn.addEventListener('click', (e) => { e.stopPropagation(); promptYoutubeUrl(obj.id); });
+        empty.appendChild(btn);
+        wrap.appendChild(empty);
+      } else {
+        const iframe = document.createElement('iframe');
+        iframe.src = obj.data.embedUrl;
+        iframe.className = 'youtube-iframe';
+        iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
+        iframe.setAttribute('allowfullscreen', '');
+        iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+        iframe.setAttribute('title', obj.title || 'Vídeo do YouTube');
+        wrap.appendChild(iframe);
+      }
+      return wrap;
+    }
+
+    /* =====================================================================
+       FLOATING TOOLBAR
+       ===================================================================== */
+    function createFloatingToolbar() {
+      const tb = document.createElement('div');
+      tb.id = 'floating-toolbar';
+      tb.className = 'hidden';
+      tb.innerHTML = `
+        <button class="ft-btn" data-cmd="bold"><b>B</b></button>
+        <button class="ft-btn" data-cmd="italic"><i>I</i></button>
+        <div class="ft-divider"></div>
+        <select class="ft-select" data-cmd="fontSize"><option value="" disabled selected>Tam.</option><option value="1">Pequeno</option><option value="3">Normal</option><option value="5">Grande</option><option value="7">Enorme</option></select>
+        <div class="ft-divider"></div>
+        <button class="ft-btn" data-cmd="insertUnorderedList">•</button>
+      `;
+      tb.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button')) e.preventDefault();
+        else if (e.target.closest('select')) { try { const s = window.getSelection(); if (s.rangeCount > 0) savedRange = s.getRangeAt(0).cloneRange(); } catch (err) {} }
+      });
+      tb.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-cmd]');
+        if (!btn) return;
+        e.preventDefault();
+        applyFloatingCommand(btn.dataset.cmd, null);
+      });
+      tb.addEventListener('change', (e) => {
+        const sel = e.target.closest('select[data-cmd="fontSize"]');
+        if (!sel || !sel.value) return;
+        applyFloatingCommand('fontSize', sel.value);
+        sel.value = '';
+      });
+      document.body.appendChild(tb);
+      return tb;
+    }
+    function applyFloatingCommand(cmd, value) {
+      if (!savedRange) return;
+      let ce = null;
+      try {
+        const node = savedRange.commonAncestorContainer;
+        const el = node.nodeType === 1 ? node : node.parentElement;
+        ce = el ? el.closest('[contenteditable="true"]') : null;
+      } catch (e) { return; }
+      if (!ce) return;
+      try { const s = window.getSelection(); s.removeAllRanges(); s.addRange(savedRange); } catch (e) { return; }
+      document.execCommand(cmd, false, value);
+      ce.dispatchEvent(new Event('input', { bubbles: true }));
+      setTimeout(updateFloatingToolbar, 0);
+    }
+    function updateFloatingToolbar() {
+      if (!floatingToolbar) return;
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) { hideFloatingToolbar(); return; }
+      const range = sel.getRangeAt(0);
+      const container = range.commonAncestorContainer;
+      const el = container.nodeType === 1 ? container : container.parentElement;
+      if (!el) { hideFloatingToolbar(); return; }
+      const ce = el.closest('[contenteditable="true"]');
+      if (!ce || !ce.closest('.canvas-object')) { hideFloatingToolbar(); return; }
+      savedRange = range.cloneRange();
+      const rect = range.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) { hideFloatingToolbar(); return; }
+      floatingToolbar.classList.remove('hidden');
+      const tbRect = floatingToolbar.getBoundingClientRect();
+      let left = rect.left + rect.width / 2 - tbRect.width / 2;
+      let top = rect.top - tbRect.height - 8;
+      left = Math.max(8, Math.min(window.innerWidth - tbRect.width - 8, left));
+      if (top < 8) top = rect.bottom + 8;
+      floatingToolbar.style.left = left + 'px';
+      floatingToolbar.style.top = top + 'px';
+    }
+    function hideFloatingToolbar() { if (floatingToolbar) floatingToolbar.classList.add('hidden'); }
+
+    /* =====================================================================
+       TOOLBAR LINHA/COLUNA
+       ===================================================================== */
+    function createTableConfigToolbar() {
+      const tb = document.createElement('div');
+      tb.id = 'table-config-toolbar';
+      tb.className = 'hidden';
+      tb.addEventListener('mousedown', (e) => e.stopPropagation());
+      document.body.appendChild(tb);
+      return tb;
+    }
+    function showTableConfigToolbar(kind) {
+      if (!tableConfigToolbar) return;
+      const sel = kind === 'row' ? state.selectedRow : state.selectedCol;
+      if (!sel) { tableConfigToolbar.classList.add('hidden'); return; }
+      const obj = state.objects.find((o) => o.id === sel.objId);
+      if (!obj) { tableConfigToolbar.classList.add('hidden'); return; }
+      const isRow = kind === 'row';
+      if (isRow && (sel.index < 0 || sel.index >= obj.data.rows)) { tableConfigToolbar.classList.add('hidden'); return; }
+      if (!isRow && (sel.index < 0 || sel.index >= obj.data.cols)) { tableConfigToolbar.classList.add('hidden'); return; }
+      tableConfigToolbar.innerHTML = `
+        <span class="tc-label">${isRow ? 'Linha ' + (sel.index + 1) : 'Coluna ' + (sel.index + 1)}</span>
+        <div class="tc-divider"></div>
+        <button class="tc-btn" data-action="${isRow ? 'add-above' : 'add-left'}"><span class="material-symbols-outlined" style="font-size:16px">${isRow ? 'arrow_upward' : 'arrow_back'}</span>${isRow ? 'Acima' : 'Esquerda'}</button>
+        <button class="tc-btn" data-action="duplicate"><span class="material-symbols-outlined" style="font-size:16px">content_copy</span>Duplicar</button>
+        <button class="tc-btn danger" data-action="delete"><span class="material-symbols-outlined" style="font-size:16px">delete</span>Excluir</button>
+      `;
+      tableConfigToolbar.querySelectorAll('[data-action]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const cs = isRow ? state.selectedRow : state.selectedCol;
+          if (!cs) return;
+          const a = btn.dataset.action;
+          if (isRow) {
+            if (a === 'add-above') addRowAt(cs.objId, cs.index, false);
+            else if (a === 'duplicate') addRowAt(cs.objId, cs.index, true);
+            else if (a === 'delete') deleteRowAt(cs.objId, cs.index);
+          } else {
+            if (a === 'add-left') addColAt(cs.objId, cs.index, false);
+            else if (a === 'duplicate') addColAt(cs.objId, cs.index, true);
+            else if (a === 'delete') deleteColAt(cs.objId, cs.index);
+          }
+        });
+      });
+      tableConfigToolbar.classList.remove('hidden');
+      updateTableConfigToolbarPosition();
+    }
+    function updateTableConfigToolbarPosition() {
+      if (!tableConfigToolbar || tableConfigToolbar.classList.contains('hidden')) return;
+      let anchorRect = null;
+      if (state.selectedRow) {
+        const el = world.querySelector(`.canvas-object[data-id="${state.selectedRow.objId}"] .row-handle[data-row="${state.selectedRow.index}"]`);
+        if (el) anchorRect = el.getBoundingClientRect();
+      } else if (state.selectedCol) {
+        const el = world.querySelector(`.canvas-object[data-id="${state.selectedCol.objId}"] .col-handle[data-col="${state.selectedCol.index}"]`);
+        if (el) anchorRect = el.getBoundingClientRect();
+      }
+      if (!anchorRect) { tableConfigToolbar.classList.add('hidden'); return; }
+      const tbRect = tableConfigToolbar.getBoundingClientRect();
+      let left, top;
+      if (state.selectedRow) { left = anchorRect.right + 8; top = anchorRect.top + anchorRect.height / 2 - tbRect.height / 2; }
+      else { left = anchorRect.left + anchorRect.width / 2 - tbRect.width / 2; top = anchorRect.bottom + 8; }
+      left = Math.max(8, Math.min(window.innerWidth - tbRect.width - 8, left));
+      top = Math.max(8, Math.min(window.innerHeight - tbRect.height - 8, top));
+      tableConfigToolbar.style.left = left + 'px';
+      tableConfigToolbar.style.top = top + 'px';
+    }
+    function hideTableConfigToolbar() { if (tableConfigToolbar) tableConfigToolbar.classList.add('hidden'); }
+
+    /* =====================================================================
+       SELEÇÃO LINHA / COLUNA
+       ===================================================================== */
+    function selectRow(objId, rowIndex) {
+      if (state.selectedRow && state.selectedRow.objId === objId && state.selectedRow.index === rowIndex) { clearRowColSelection(); return; }
+      state.selectedRow = { objId, index: rowIndex }; state.selectedCol = null;
+      selectObject(objId); applyRowColHighlights(); showTableConfigToolbar('row');
+    }
+    function selectCol(objId, colIndex) {
+      if (state.selectedCol && state.selectedCol.objId === objId && state.selectedCol.index === colIndex) { clearRowColSelection(); return; }
+      state.selectedCol = { objId, index: colIndex }; state.selectedRow = null;
+      selectObject(objId); applyRowColHighlights(); showTableConfigToolbar('col');
+    }
+    function clearRowColSelection() {
+      state.selectedRow = null; state.selectedCol = null;
+      applyRowColHighlights(); hideTableConfigToolbar();
+    }
+    function applyRowColHighlights() {
+      world.querySelectorAll('.table-wrap').forEach((wrap) => {
+        const objEl = wrap.closest('.canvas-object');
+        if (!objEl) return;
+        const objId = objEl.dataset.id;
+        wrap.querySelectorAll('.cell-selected-row, .cell-selected-col').forEach((el) => el.classList.remove('cell-selected-row', 'cell-selected-col'));
+        wrap.querySelectorAll('.handle-btn.selected').forEach((el) => el.classList.remove('selected'));
+        if (state.selectedRow && state.selectedRow.objId === objId) {
+          const tr = wrap.querySelectorAll('tbody tr')[state.selectedRow.index];
+          if (tr) {
+            tr.querySelectorAll('[data-col]').forEach((c) => c.classList.add('cell-selected-row'));
+            const btn = tr.querySelector('.row-handle');
+            if (btn) btn.classList.add('selected');
+          }
+        }
+        if (state.selectedCol && state.selectedCol.objId === objId) {
+          wrap.querySelectorAll('tbody tr').forEach((tr) => {
+            const cell = tr.querySelector(`[data-col="${state.selectedCol.index}"]`);
+            if (cell) cell.classList.add('cell-selected-col');
+          });
+          const btn = wrap.querySelector(`.col-handle[data-col="${state.selectedCol.index}"]`);
+          if (btn) btn.classList.add('selected');
+        }
+      });
+    }
+    function addRowAt(objId, rowIndex, duplicate) {
+      const obj = state.objects.find((o) => o.id === objId); if (!obj) return;
+      const newRow = duplicate && obj.data.cells[rowIndex] ? [...obj.data.cells[rowIndex]] : Array(obj.data.cols).fill('');
+      obj.data.cells.splice(rowIndex, 0, newRow);
+      obj.data.rows = obj.data.cells.length;
+      state.selectedRow = { objId, index: rowIndex }; state.selectedCol = null;
+      renderObjects(); selectObject(objId);
+    }
+    function deleteRowAt(objId, rowIndex) {
+      const obj = state.objects.find((o) => o.id === objId);
+      if (!obj || obj.data.rows <= 1) return;
+      obj.data.cells.splice(rowIndex, 1);
+      obj.data.rows = obj.data.cells.length;
+      state.selectedRow = null;
+      renderObjects(); selectObject(objId);
+    }
+    function addColAt(objId, colIndex, duplicate) {
+      const obj = state.objects.find((o) => o.id === objId); if (!obj) return;
+      for (let r = 0; r < obj.data.rows; r++) {
+        const v = duplicate ? (obj.data.cells[r][colIndex] || '') : '';
+        obj.data.cells[r].splice(colIndex, 0, v);
+      }
+      obj.data.cols = obj.data.cells[0].length;
+      state.selectedCol = { objId, index: colIndex }; state.selectedRow = null;
+      renderObjects(); selectObject(objId);
+    }
+    function deleteColAt(objId, colIndex) {
+      const obj = state.objects.find((o) => o.id === objId);
+      if (!obj || obj.data.cols <= 1) return;
+      for (let r = 0; r < obj.data.rows; r++) obj.data.cells[r].splice(colIndex, 1);
+      obj.data.cols = obj.data.cells[0].length;
+      state.selectedCol = null;
+      renderObjects(); selectObject(objId);
+    }
+
+    /* =====================================================================
+       SELEÇÃO / AÇÕES
+       ===================================================================== */
+    function selectObject(id) {
+      if (state.selectedId === id) return;
+      state.selectedId = id;
+      if (state.selectedRow && state.selectedRow.objId !== id) { state.selectedRow = null; hideTableConfigToolbar(); }
+      if (state.selectedCol && state.selectedCol.objId !== id) { state.selectedCol = null; hideTableConfigToolbar(); }
+      applySelectionVisuals();
+    }
+    function applySelectionVisuals() {
+      world.querySelectorAll('.canvas-object').forEach((el) => {
+        el.classList.remove('selected');
+        el.querySelectorAll('.resize-handle').forEach((n) => n.remove());
+      });
+      world.querySelectorAll('.map-iframe, .youtube-iframe').forEach((i) => { i.style.pointerEvents = 'none'; });
+      if (!state.selectedId) return;
+      const el = world.querySelector(`[data-id="${state.selectedId}"]`);
+      if (!el) return;
+      el.classList.add('selected');
+      const mapIframe = el.querySelector('.map-iframe'); if (mapIframe) mapIframe.style.pointerEvents = 'auto';
+      const ytIframe = el.querySelector('.youtube-iframe'); if (ytIframe) ytIframe.style.pointerEvents = 'auto';
+      const handle = document.createElement('div');
+      handle.className = 'resize-handle';
+      handle.addEventListener('mousedown', (e) => { e.stopPropagation(); startResize(e, state.selectedId); });
+      el.appendChild(handle);
+    }
+
+    function deleteObject(id) {
+      const idx = state.objects.findIndex((o) => o.id === id);
+      if (idx === -1) return;
+      const obj = state.objects[idx];
+      if (obj.type === 'image') {
+        if (obj.data.imageKey && state.images.has(obj.data.imageKey)) {
+          if (!isImageKeyUsedElsewhere(obj.data.imageKey, id)) state.images.delete(obj.data.imageKey);
+        }
+        if (obj.data.src && obj.data.src.startsWith('blob:')) URL.revokeObjectURL(obj.data.src);
+      } else if (obj.type === 'gallery' && Array.isArray(obj.data.images)) {
+        for (const img of obj.data.images) {
+          if (img.imageKey && state.images.has(img.imageKey)) {
+            if (!isImageKeyUsedElsewhere(img.imageKey, id)) state.images.delete(img.imageKey);
+          }
+          if (img.src && img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+        }
+      }
+      state.objects.splice(idx, 1);
+      if (state.selectedId === id) state.selectedId = null;
+      if (state.selectedRow && state.selectedRow.objId === id) state.selectedRow = null;
+      if (state.selectedCol && state.selectedCol.objId === id) state.selectedCol = null;
+      hideFloatingToolbar(); hideTableConfigToolbar();
+      renderObjects();
+    }
+    function duplicateObject(id) {
+      const obj = state.objects.find((o) => o.id === id); if (!obj) return;
+      const copy = JSON.parse(JSON.stringify(obj));
+      copy.id = 'obj_' + Math.random().toString(36).slice(2, 9);
+      copy.x += 24; copy.y += 24;
+
+      // Regenera blobs URLs para não compartilhar (mas compartilha a imageKey)
+      if (copy.type === 'image' && copy.data.imageKey && state.images.has(copy.data.imageKey)) {
+        copy.data.src = URL.createObjectURL(state.images.get(copy.data.imageKey));
+      } else if (copy.type === 'gallery' && Array.isArray(copy.data.images)) {
+        for (const img of copy.data.images) {
+          if (img.imageKey && state.images.has(img.imageKey)) {
+            img.src = URL.createObjectURL(state.images.get(img.imageKey));
+          }
+        }
+      }
+
+      state.objects.push(copy);
+      renderObjects(); selectObject(copy.id);
+    }
+    function editObjectTitle(id) {
+      const obj = state.objects.find((o) => o.id === id); if (!obj) return;
+      const nt = prompt('Título do objeto:', obj.title || defaultTitle(obj.type));
+      if (nt === null) return;
+      obj.title = nt.trim() || defaultTitle(obj.type);
+      renderObjects(); selectObject(id);
+    }
+
+    /* =====================================================================
+       ARRASTAR / RESIZE
+       ===================================================================== */
+    let dragState = null;
+    function startDrag(e, id) {
+      const obj = state.objects.find((o) => o.id === id); if (!obj) return;
+      dragState = { id, startClientX: e.clientX, startClientY: e.clientY, startX: obj.x, startY: obj.y };
+      bringToFront(id); hideFloatingToolbar();
+      document.body.style.cursor = 'grabbing';
+      e.preventDefault();
+    }
+    function bringToFront(id) {
+      const idx = state.objects.findIndex((o) => o.id === id);
+      if (idx === -1 || idx === state.objects.length - 1) return;
+      const [obj] = state.objects.splice(idx, 1);
+      state.objects.push(obj);
+      const el = world.querySelector(`[data-id="${id}"]`);
+      if (el) world.appendChild(el);
+    }
+    window.addEventListener('mousemove', (e) => {
+      if (!dragState) return;
+      const obj = state.objects.find((o) => o.id === dragState.id); if (!obj) return;
+      obj.x = dragState.startX + (e.clientX - dragState.startClientX) / state.camera.zoom;
+      obj.y = dragState.startY + (e.clientY - dragState.startClientY) / state.camera.zoom;
+      const el = world.querySelector(`[data-id="${obj.id}"]`);
+      if (el) { el.style.left = obj.x + 'px'; el.style.top = obj.y + 'px'; }
+    });
+    window.addEventListener('mouseup', () => {
+      if (dragState) { dragState = null; document.body.style.cursor = ''; markDirty(); }
+    });
+    let resizeState = null;
+    function startResize(e, id) {
+      e.stopPropagation(); e.preventDefault();
+      const obj = state.objects.find((o) => o.id === id); if (!obj) return;
+      resizeState = { id, startClientX: e.clientX, startClientY: e.clientY, startW: obj.width, startH: obj.height };
+    }
+    window.addEventListener('mousemove', (e) => {
+      if (!resizeState) return;
+      const obj = state.objects.find((o) => o.id === resizeState.id); if (!obj) return;
+      obj.width = Math.max(120, resizeState.startW + (e.clientX - resizeState.startClientX) / state.camera.zoom);
+      obj.height = Math.max(80, resizeState.startH + (e.clientY - resizeState.startClientY) / state.camera.zoom);
+      const el = world.querySelector(`[data-id="${obj.id}"]`);
+      if (el) { el.style.width = obj.width + 'px'; el.style.height = obj.height + 'px'; }
+    });
+    window.addEventListener('mouseup', () => { if (resizeState) { resizeState = null; markDirty(); } });
+
+    /* =====================================================================
+       TECLADO
+       ===================================================================== */
+    window.addEventListener('keydown', (e) => {
+      const ae = document.activeElement;
+      const inEditable = ae && (ae.isContentEditable || ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && (e.key === 'c' || e.key === 'C')) {
+        if (inEditable || !state.selectedId) return;
+        e.preventDefault();
+        const obj = state.objects.find((o) => o.id === state.selectedId);
+        if (obj) clipboard = JSON.parse(JSON.stringify(obj));
+        return;
+      }
+      if (mod && (e.key === 'x' || e.key === 'X')) {
+        if (inEditable || !state.selectedId) return;
+        e.preventDefault();
+        const obj = state.objects.find((o) => o.id === state.selectedId);
+        if (obj) { clipboard = JSON.parse(JSON.stringify(obj)); deleteObject(state.selectedId); }
+        return;
+      }
+      if (mod && (e.key === 'v' || e.key === 'V')) {
+        if (inEditable || !clipboard) return;
+        e.preventDefault();
+        const copy = JSON.parse(JSON.stringify(clipboard));
+        copy.id = 'obj_' + Math.random().toString(36).slice(2, 9);
+        copy.x += 24; copy.y += 24;
+        if (copy.type === 'image' && copy.data.imageKey && state.images.has(copy.data.imageKey)) {
+          copy.data.src = URL.createObjectURL(state.images.get(copy.data.imageKey));
+        } else if (copy.type === 'gallery' && Array.isArray(copy.data.images)) {
+          for (const img of copy.data.images) {
+            if (img.imageKey && state.images.has(img.imageKey)) img.src = URL.createObjectURL(state.images.get(img.imageKey));
+          }
+        }
+        state.objects.push(copy);
+        renderObjects(); selectObject(copy.id);
+        return;
+      }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !inEditable) {
+        if (state.selectedRow) { e.preventDefault(); deleteRowAt(state.selectedRow.objId, state.selectedRow.index); return; }
+        if (state.selectedCol) { e.preventDefault(); deleteColAt(state.selectedCol.objId, state.selectedCol.index); return; }
+        if (state.selectedId) { e.preventDefault(); deleteObject(state.selectedId); }
+      }
+      if (e.key === 'Escape') { clearRowColSelection(); selectObject(null); hideFloatingToolbar(); }
+    });
+
+    document.addEventListener('input', (e) => {
+      const t = e.target;
+      if (t && t.closest && t.closest('.canvas-object') && (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'INPUT')) {
+        markDirty();
+      }
+    });
+
+    /* =====================================================================
+       PAINEL / DROP
+       ===================================================================== */
+    const btnObjects = document.getElementById('btn-objects');
+    const objectsPanel = document.getElementById('objects-panel');
+    btnObjects.addEventListener('click', (e) => { e.stopPropagation(); objectsPanel.classList.toggle('hidden'); });
+    objectsPanel.querySelectorAll('[draggable="true"]').forEach((item) => {
+      item.addEventListener('dragstart', (e) => { e.dataTransfer.setData(OBJECT_MIME, item.dataset.type); e.dataTransfer.effectAllowed = 'copy'; });
+    });
+    function hasOurType(dt) { return Array.from(dt.types).includes(OBJECT_MIME); }
+    viewport.addEventListener('dragover', (e) => {
+      if (!hasOurType(e.dataTransfer)) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+      viewport.style.boxShadow = 'inset 0 0 0 3px rgba(96,165,250,0.45)';
+    });
+    document.addEventListener('dragend', () => { viewport.style.boxShadow = ''; });
+    viewport.addEventListener('drop', (e) => {
+      viewport.style.boxShadow = '';
+      if (!hasOurType(e.dataTransfer)) return;
+      e.preventDefault();
+      const type = e.dataTransfer.getData(OBJECT_MIME);
+      if (!type) return;
+      const rect = viewport.getBoundingClientRect();
+      const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+      const wx = (sx - state.camera.x) / state.camera.zoom;
+      const wy = (sy - state.camera.y) / state.camera.zoom;
+      const obj = makeObject(type, 0, 0);
+      obj.x = wx - obj.width / 2;
+      obj.y = wy - obj.height / 2;
+      state.objects.push(obj);
+      renderObjects(); selectObject(obj.id);
+      objectsPanel.classList.add('hidden');
+    });
+    viewport.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      if (e.target === viewport || e.target === world) { selectObject(null); clearRowColSelection(); hideFloatingToolbar(); }
+    });
+
+    /* =====================================================================
+       MENU / EXPORT / IMPORT / LIMPAR
+       ===================================================================== */
+    const btnMenu = document.getElementById('btn-menu');
+    const mainMenu = document.getElementById('main-menu');
+    const fileInput = document.getElementById('file-input');
+    btnMenu.addEventListener('click', (e) => { e.stopPropagation(); mainMenu.classList.toggle('hidden'); });
+    document.addEventListener('mousedown', (e) => {
+      if (!mainMenu.classList.contains('hidden') && !mainMenu.contains(e.target) && !btnMenu.contains(e.target)) mainMenu.classList.add('hidden');
+      if (!objectsPanel.classList.contains('hidden') && !objectsPanel.contains(e.target) && !btnObjects.contains(e.target)) objectsPanel.classList.add('hidden');
+    });
+    function closeMenus() { mainMenu.classList.add('hidden'); objectsPanel.classList.add('hidden'); }
+
+    async function applyCanvasData(parsed) {
+      const validObjects = [];
+      for (const o of parsed.objects) {
+        if (!o || typeof o.id !== 'string' || typeof o.x !== 'number' || typeof o.y !== 'number' ||
+            typeof o.width !== 'number' || typeof o.height !== 'number' || !o.data) continue;
+        if (!o.title) o.title = defaultTitle(o.type);
+
+        if (o.type === 'table') {
+          o.data.rows = Number.isInteger(o.data.rows) && o.data.rows > 0 ? o.data.rows : 3;
+          o.data.cols = Number.isInteger(o.data.cols) && o.data.cols > 0 ? o.data.cols : 3;
+          o.data.cells = Array.isArray(o.data.cells) ? o.data.cells : [];
+          for (let r = 0; r < o.data.rows; r++) {
+            if (!Array.isArray(o.data.cells[r])) o.data.cells[r] = [];
+            for (let c = 0; c < o.data.cols; c++) {
+              if (typeof o.data.cells[r][c] !== 'string') o.data.cells[r][c] = '';
+            }
+          }
+          o.data.firstRowHeader = !!o.data.firstRowHeader;
+          o.data.firstColHeader = !!o.data.firstColHeader;
+        } else if (o.type === 'note' || o.type === 'text') {
+          if (typeof o.data.html !== 'string') o.data.html = escapeHtml(typeof o.data.text === 'string' ? o.data.text : '');
+          if (typeof o.data.text !== 'string') o.data.text = '';
+        } else if (o.type === 'checklist') {
+          if (!Array.isArray(o.data.items)) o.data.items = [];
+          o.data.items = o.data.items.filter((it) => it && typeof it === 'object').map((it) => ({
+            html: typeof it.html === 'string' ? it.html : escapeHtml(typeof it.text === 'string' ? it.text : ''),
+            text: typeof it.text === 'string' ? it.text : '',
+            checked: !!it.checked
+          }));
+          if (o.data.items.length === 0) o.data.items.push({ html: '', text: '', checked: false });
+        } else if (o.type === 'calendar') {
+          const now = new Date();
+          o.data.viewYear = Number.isInteger(o.data.viewYear) ? o.data.viewYear : now.getFullYear();
+          o.data.viewMonth = (Number.isInteger(o.data.viewMonth) && o.data.viewMonth >= 0 && o.data.viewMonth <= 11) ? o.data.viewMonth : now.getMonth();
+          o.data.mode = (o.data.mode === 'period') ? 'period' : 'single';
+          o.data.selectedDate = isValidIso(o.data.selectedDate) ? o.data.selectedDate : null;
+          o.data.startDate = isValidIso(o.data.startDate) ? o.data.startDate : null;
+          o.data.endDate = isValidIso(o.data.endDate) ? o.data.endDate : null;
+        } else if (o.type === 'image') {
+          const imageKey = o.data.imageKey;
+          const externalUrl = o.data.externalUrl || null;
+          let src = null, finalKey = null;
+          if (imageKey && state.images.has(imageKey)) {
+            src = URL.createObjectURL(state.images.get(imageKey));
+            finalKey = imageKey;
+          }
+          if (!src && externalUrl) { src = externalUrl; finalKey = null; }
+          o.data = { src, imageKey: finalKey, externalUrl: finalKey ? null : externalUrl, loading: false };
+        } else if (o.type === 'gallery') {
+          o.data.columns = (Number.isInteger(o.data.columns) && o.data.columns >= 1 && o.data.columns <= 6) ? o.data.columns : 3;
+          if (!Array.isArray(o.data.images)) o.data.images = [];
+          o.data.images = o.data.images.filter(img => img && typeof img === 'object').map((img) => {
+            const imageKey = img.imageKey || null;
+            const externalUrl = img.externalUrl || null;
+            let src = null;
+            let finalKey = null;
+            if (imageKey && state.images.has(imageKey)) {
+              src = URL.createObjectURL(state.images.get(imageKey));
+              finalKey = imageKey;
+            } else if (externalUrl) {
+              src = externalUrl;
+            }
+            return { imageKey: finalKey, src, externalUrl: finalKey ? null : externalUrl };
+          });
+        } else if (o.type === 'map') {
+          if (typeof o.data.url !== 'string') o.data.url = null;
+          if (typeof o.data.embedUrl !== 'string') {
+            const pm = o.data.url ? parseGoogleMapsUrl(o.data.url) : null;
+            o.data.embedUrl = pm && pm.embedUrl ? pm.embedUrl : null;
+          }
+        } else if (o.type === 'youtube') {
+          if (typeof o.data.url !== 'string') o.data.url = null;
+          if (typeof o.data.embedUrl !== 'string' || typeof o.data.videoId !== 'string') {
+            const py = o.data.url ? parseYoutubeInput(o.data.url) : null;
+            o.data.embedUrl = py && py.embedUrl ? py.embedUrl : null;
+            o.data.videoId = py && py.videoId ? py.videoId : null;
+          }
+        }
+        validObjects.push(o);
+      }
+      state.camera = {
+        x: parsed.camera.x, y: parsed.camera.y,
+        zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, parsed.camera.zoom))
+      };
+      state.objects = validObjects;
+      state.selectedId = null;
+      state.selectedRow = null;
+      state.selectedCol = null;
+      hideFloatingToolbar();
+      hideTableConfigToolbar();
+    }
+
+    /* ===== EXPORTAR ===== */
+    document.getElementById('btn-export').addEventListener('click', async () => {
+      closeMenus();
+      try {
+        const zip = new JSZip();
+        const stateToSave = {
+          version: 10,
+          camera: { ...state.camera },
+          objects: state.objects.map(sanitizeObjectForSave)
+        };
+        zip.file('canvas.json', JSON.stringify(stateToSave, null, 2));
+        const imagesFolder = zip.folder('images');
+        for (const [key, blob] of state.images.entries()) imagesFolder.file(key, blob);
+        const content = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+        const url = URL.createObjectURL(content);
+        const a = document.createElement('a');
+        const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        a.href = url;
+        a.download = `infinite-canvas-${ts}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        const cacheData = await buildCacheData();
+        await saveToCache(CACHE_KEY, cacheData);
+        markClean();
+        showToast('Canvas exportado');
+      } catch (err) { alert('Erro ao exportar: ' + err.message); }
+    });
+
+    /* ===== IMPORTAR ===== */
+    document.getElementById('btn-import').addEventListener('click', () => {
+      closeMenus();
+      fileInput.value = '';
+      fileInput.click();
+    });
+    fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (file.name.toLowerCase().endsWith('.json')) await importLegacyJson(file);
+      else await importZip(file);
+    });
+
+    function cleanupRuntimeUrls() {
+      for (const o of state.objects) {
+        if (o.type === 'image' && o.data && o.data.src && o.data.src.startsWith('blob:')) URL.revokeObjectURL(o.data.src);
+        if (o.type === 'gallery' && Array.isArray(o.data && o.data.images)) {
+          for (const img of o.data.images) {
+            if (img.src && img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+          }
+        }
+      }
+    }
+
+    async function importLegacyJson(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (!parsed?.camera || !Array.isArray(parsed.objects)) throw new Error('JSON inválido.');
+            cleanupRuntimeUrls();
+            state.images.clear();
+            isRestoring = true;
+            try {
+              await applyCanvasData(parsed);
+              applyCamera();
+              renderObjects();
+            } finally { isRestoring = false; }
+            const cacheData = await buildCacheData();
+            await saveToCache(CACHE_KEY, cacheData);
+            markClean();
+            showToast('Canvas importado');
+          } catch (err) { alert('Erro ao importar JSON: ' + err.message); }
+          resolve();
+        };
+        reader.onerror = () => { alert('Erro ao ler o arquivo.'); resolve(); };
+        reader.readAsText(file);
+      });
+    }
+
+    async function importZip(file) {
+      try {
+        const zip = await JSZip.loadAsync(file);
+        const jsonFile = zip.file('canvas.json');
+        if (!jsonFile) throw new Error('Arquivo canvas.json não encontrado no ZIP.');
+        const parsed = JSON.parse(await jsonFile.async('string'));
+        if (!parsed?.camera || !Array.isArray(parsed.objects)) throw new Error('JSON inválido.');
+
+        cleanupRuntimeUrls();
+        state.images.clear();
+
+        const imagesFolder = zip.folder('images');
+        if (imagesFolder) {
+          const files = [];
+          imagesFolder.forEach((relativePath, zipEntry) => {
+            if (!zipEntry.dir) files.push(relativePath);
+          });
+          for (const path of files) {
+            const zipEntry = imagesFolder.file(path);
+            if (zipEntry) {
+              const blob = await zipEntry.async('blob');
+              state.images.set(path, blob);
+            }
+          }
+        }
+
+        isRestoring = true;
+        try {
+          await applyCanvasData(parsed);
+          applyCamera();
+          renderObjects();
+        } finally { isRestoring = false; }
+
+        const cacheData = await buildCacheData();
+        await saveToCache(CACHE_KEY, cacheData);
+        markClean();
+        showToast('Canvas importado');
+      } catch (err) { alert('Erro ao importar ZIP: ' + err.message); }
+    }
+
+    /* ===== LIMPAR ===== */
+    document.getElementById('btn-clear').addEventListener('click', async () => {
+      closeMenus();
+      if (!confirm('Tem certeza que deseja limpar o canvas? Todos os objetos serão apagados.')) return;
+      cleanupRuntimeUrls();
+      state.images.clear();
+      state.objects = [];
+      state.camera = { x: 0, y: 0, zoom: 1 };
+      state.selectedId = null;
+      state.selectedRow = null;
+      state.selectedCol = null;
+      clipboard = null;
+      hideFloatingToolbar();
+      hideTableConfigToolbar();
+      isRestoring = true;
+      try { applyCamera(); renderObjects(); } finally { isRestoring = false; }
+      await deleteFromCache(CACHE_KEY);
+      markClean();
+    });
+
+    /* =====================================================================
+       RESTAURAR DO CACHE
+       ===================================================================== */
+    async function restoreFromCache() {
+      const data = await loadFromCache(CACHE_KEY);
+      if (!data || !data.state) return false;
+      isRestoring = true;
+      try {
+        cleanupRuntimeUrls();
+        state.images.clear();
+        if (Array.isArray(data.images)) {
+          for (const item of data.images) {
+            if (item?.key && item?.blob) state.images.set(item.key, item.blob);
+          }
+        }
+        await applyCanvasData(data.state);
+        applyCamera();
+        renderObjects();
+        return true;
+      } catch (e) { console.warn('Restore falhou:', e); return false; }
+      finally { isRestoring = false; isDirty = false; }
+    }
+
+    /* =====================================================================
+       AVISO AO SAIR
+       ===================================================================== */
+    window.addEventListener('beforeunload', (e) => {
+      if (isDirty) { e.preventDefault(); e.returnValue = ''; return ''; }
+    });
+
+    /* =====================================================================
+       INIT
+       ===================================================================== */
+    (async () => {
+      floatingToolbar = createFloatingToolbar();
+      tableConfigToolbar = createTableConfigToolbar();
+
+      document.addEventListener('selectionchange', () => {
+        clearTimeout(updateFloatingToolbar._t);
+        updateFloatingToolbar._t = setTimeout(updateFloatingToolbar, 0);
+      });
+      document.addEventListener('mouseup', (e) => {
+        const el = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+        if (!el || !el.closest('[contenteditable="true"]')) setTimeout(updateFloatingToolbar, 0);
+      });
+      document.addEventListener('keyup', (e) => {
+        if (e.shiftKey || e.key === 'Shift') setTimeout(updateFloatingToolbar, 0);
+      });
+      window.addEventListener('resize', () => {
+        hideFloatingToolbar();
+        updateTableConfigToolbarPosition();
+      });
+
+      const restored = await restoreFromCache();
+      if (restored) showToast('Canvas restaurado do cache');
+      else { applyCamera(); renderObjects(); }
+      isDirty = false;
+    })();
+  </script>
+</body>
+</html>
