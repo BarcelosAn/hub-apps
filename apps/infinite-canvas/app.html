@@ -5,25 +5,97 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Infinite Canvas</title>
 
+  <!-- Anti-flash: aplica o tema antes do primeiro paint -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('infinite-canvas-theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var isDark = saved === 'dark' || (!saved && prefersDark);
+        if (isDark) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' };
+  </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <link rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
 
   <style>
+    /* ================= TEMA (variáveis CSS) ================= */
+    :root {
+      --background: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --surface-3: #f1f5f9;
+      --surface-hover: #f1f5f9;
+      --surface-active: #e2e8f0;
+      --text: #0f172a;
+      --text-strong: #334155;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --text-faint: #94a3b8;
+      --text-placeholder: #cbd5e1;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --grid-dot: #cbd5e1;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-text: #1e40af;
+      --accent-soft: rgba(59, 130, 246, 0.08);
+      --accent-soft-2: rgba(59, 130, 246, 0.16);
+      --note-bg: #fefce8;
+      --note-placeholder: #a1a1aa;
+      --shadow-color: rgba(0, 0, 0, 0.08);
+    }
+    [data-theme="dark"] {
+      --background: #0a0a0a;
+      --surface: #141414;
+      --surface-2: #1a1a1a;
+      --surface-3: #1f1f1f;
+      --surface-hover: #1f1f1f;
+      --surface-active: #2a2a2a;
+      --text: #fafafa;
+      --text-strong: #e2e8f0;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --text-faint: #64748b;
+      --text-placeholder: #52525b;
+      --border: #262626;
+      --border-strong: #3f3f46;
+      --grid-dot: #262626;
+      --accent: #60a5fa;
+      --accent-hover: #3b82f6;
+      --accent-text: #93c5fd;
+      --accent-soft: rgba(96, 165, 250, 0.12);
+      --accent-soft-2: rgba(96, 165, 250, 0.2);
+      --note-bg: #2a2618;
+      --note-placeholder: #71717a;
+      --shadow-color: rgba(0, 0, 0, 0.4);
+    }
+
+    /* ================= BASE ================= */
     html, body {
       margin: 0; padding: 0; height: 100%;
       overflow: hidden; overscroll-behavior: none;
       font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
     }
 
     #viewport {
       position: fixed; inset: 0; overflow: hidden;
-      background-color: #f8fafc;
-      background-image: radial-gradient(circle, #cbd5e1 1px, transparent 1px);
+      background-color: var(--background);
+      background-image: radial-gradient(circle, var(--grid-dot) 1px, transparent 1px);
       cursor: default;
       user-select: none; -webkit-user-select: none;
-      transition: box-shadow 0.15s ease;
+      transition: box-shadow 0.15s ease, background-color 0.2s ease;
     }
     #world {
       position: absolute; top: 0; left: 0; width: 0; height: 0;
@@ -39,16 +111,17 @@
 
     .canvas-object {
       position: absolute; display: flex; flex-direction: column;
-      background: #fff; border: 1px solid #e2e8f0; border-radius: 8px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.08); overflow: visible;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      box-shadow: 0 4px 12px var(--shadow-color); overflow: visible;
+      color: var(--text);
     }
     .canvas-object .drag-handle {
       flex-shrink: 0;
       display: flex; align-items: center; justify-content: space-between;
       gap: 6px; padding: 4px 6px 4px 8px;
-      background: #f8fafc; border-bottom: 1px solid #e2e8f0;
+      background: var(--surface-2); border-bottom: 1px solid var(--border);
       border-radius: 8px 8px 0 0; cursor: move;
-      font-size: 12px; font-weight: 500; color: #475569;
+      font-size: 12px; font-weight: 500; color: var(--text-secondary);
       user-select: none;
     }
     .canvas-object .drag-handle .title-text {
@@ -61,27 +134,27 @@
       display: inline-flex; align-items: center; justify-content: center;
       width: 22px; height: 22px; border-radius: 4px;
       background: transparent; border: none;
-      color: #64748b; cursor: pointer;
+      color: var(--text-muted); cursor: pointer;
     }
-    .icon-btn:hover { background: #e2e8f0; color: #334155; }
+    .icon-btn:hover { background: var(--surface-active); color: var(--text-strong); }
     .icon-btn .material-symbols-outlined { font-size: 16px; }
 
     .object-toolbar {
       flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 3px;
-      padding: 3px 5px; background: #f8fafc;
-      border-bottom: 1px solid #e2e8f0;
+      padding: 3px 5px; background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
     }
     .tool-btn {
       padding: 2px 6px; font-size: 11px; line-height: 1.3;
-      border-radius: 4px; background: #fff; border: 1px solid #e2e8f0;
-      color: #334155; cursor: pointer;
+      border-radius: 4px; background: var(--surface); border: 1px solid var(--border);
+      color: var(--text-strong); cursor: pointer;
     }
-    .tool-btn:hover { background: #f1f5f9; }
-    .tool-btn:active { background: #e2e8f0; }
+    .tool-btn:hover { background: var(--surface-hover); }
+    .tool-btn:active { background: var(--surface-active); }
     .tool-select {
       padding: 2px 4px; font-size: 11px; line-height: 1.3;
-      border-radius: 4px; background: #fff; border: 1px solid #e2e8f0;
-      color: #334155; cursor: pointer;
+      border-radius: 4px; background: var(--surface); border: 1px solid var(--border);
+      color: var(--text-strong); cursor: pointer;
     }
 
     .canvas-object .content {
@@ -90,186 +163,193 @@
     }
     .canvas-object .resize-handle {
       position: absolute; right: -6px; bottom: -6px;
-      width: 12px; height: 12px; background: #3b82f6;
-      border: 1px solid #fff; border-radius: 2px; cursor: nwse-resize;
+      width: 12px; height: 12px; background: var(--accent);
+      border: 1px solid var(--surface); border-radius: 2px; cursor: nwse-resize;
     }
-    .canvas-object.selected { outline: 2px solid #3b82f6; outline-offset: 0; }
+    .canvas-object.selected { outline: 2px solid var(--accent); outline-offset: 0; }
 
+    /* ===== TABELA ===== */
     .table-wrap { position: relative; width: 100%; height: 100%; }
     .table-wrap table { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; }
     .table-wrap .col-gutter { width: 18px; }
     .table-wrap td, .table-wrap th {
-      border: 1px solid #e2e8f0; padding: 4px 6px;
+      border: 1px solid var(--border); padding: 4px 6px;
       font-size: 13px; outline: none; overflow: hidden;
       user-select: text; -webkit-user-select: text;
+      color: var(--text);
     }
-    .table-wrap th { background: #f1f5f9; font-weight: 600; text-align: left; }
+    .table-wrap th { background: var(--surface-3); font-weight: 600; text-align: left; }
     .table-wrap td.row-gutter, .table-wrap th.col-gutter, .table-wrap .corner-cell {
-      padding: 0; background: #f8fafc; overflow: visible;
+      padding: 0; background: var(--surface-2); overflow: visible;
       font-weight: normal; text-align: center; user-select: none;
     }
     .handle-btn {
       display: flex; align-items: center; justify-content: center;
       width: 100%; height: 100%; padding: 0;
       border: none; background: transparent;
-      color: #94a3b8; cursor: pointer;
+      color: var(--text-faint); cursor: pointer;
       font-size: 14px; line-height: 1; user-select: none;
       transition: background 0.12s ease, color 0.12s ease;
     }
-    .handle-btn:hover, .handle-btn.selected { background: #3b82f6; color: #fff; }
-    .table-wrap td.cell-selected-row, .table-wrap td.cell-selected-col { background: rgba(59, 130, 246, 0.08); }
-    .table-wrap td.cell-selected-row.cell-selected-col { background: rgba(59, 130, 246, 0.16); }
-    .table-wrap td:focus, .table-wrap th:focus { background: #eff6ff !important; }
+    .handle-btn:hover, .handle-btn.selected { background: var(--accent); color: #fff; }
+    .table-wrap td.cell-selected-row, .table-wrap td.cell-selected-col { background: var(--accent-soft); }
+    .table-wrap td.cell-selected-row.cell-selected-col { background: var(--accent-soft-2); }
+    .table-wrap td:focus, .table-wrap th:focus { background: var(--accent-soft) !important; }
 
+    /* ===== NOTA ===== */
     .canvas-object .note-content {
       display: block; width: 100%; height: 100%; padding: 8px;
       font-size: 13px; line-height: 1.5;
       border: none; outline: none;
-      background: #fefce8; border-radius: 0 0 8px 8px;
-      overflow-y: auto;
+      background: var(--note-bg); border-radius: 0 0 8px 8px;
+      overflow-y: auto; color: var(--text);
       user-select: text; -webkit-user-select: text; white-space: pre-wrap;
     }
-    .canvas-object .note-content:empty::before { content: 'Digite sua anotação...'; color: #a1a1aa; }
+    .canvas-object .note-content:empty::before { content: 'Digite sua anotação...'; color: var(--note-placeholder); }
 
+    /* ===== TEXTO ===== */
     .canvas-object[data-type="text"] {
       background: transparent; border-color: transparent;
       box-shadow: none; transition: border-color 0.15s ease;
     }
-    .canvas-object[data-type="text"]:hover { border-color: #cbd5e1; }
+    .canvas-object[data-type="text"]:hover { border-color: var(--border-strong); }
     .canvas-object[data-type="text"] .drag-handle {
       background: transparent; border-bottom-color: transparent;
       opacity: 0.35;
       transition: opacity 0.15s ease, background-color 0.15s ease;
     }
     .canvas-object[data-type="text"]:hover .drag-handle,
-    .canvas-object[data-type="text"].selected .drag-handle { opacity: 1; background: rgba(241,245,249,0.95); }
+    .canvas-object[data-type="text"].selected .drag-handle { opacity: 1; background: var(--surface-2); }
     .canvas-object[data-type="text"] .content { background: transparent; }
     .canvas-object[data-type="text"] .text-content {
       display: block; width: 100%; height: 100%; padding: 6px 8px;
       font-size: 14px; line-height: 1.5;
-      outline: none; background: transparent;
+      outline: none; background: transparent; color: var(--text);
       border-radius: 0 0 8px 8px; overflow-y: auto;
       user-select: text; -webkit-user-select: text; white-space: pre-wrap;
     }
-    .canvas-object[data-type="text"] .text-content:empty::before { content: 'Digite seu texto...'; color: #94a3b8; }
+    .canvas-object[data-type="text"] .text-content:empty::before { content: 'Digite seu texto...'; color: var(--text-faint); }
 
+    /* ===== CHECKLIST ===== */
     .checklist-wrap {
       display: flex; flex-direction: column; gap: 1px;
       padding: 6px 4px 6px 8px;
       width: 100%; height: 100%;
-      overflow-y: auto; background: #fff;
+      overflow-y: auto; background: var(--surface);
       border-radius: 0 0 8px 8px;
     }
     .checklist-item {
       display: flex; align-items: flex-start; gap: 6px;
       padding: 2px 4px; border-radius: 4px; position: relative;
     }
-    .checklist-item:hover { background: #f8fafc; }
-    .checklist-item.active { background: #eff6ff; }
+    .checklist-item:hover { background: var(--surface-2); }
+    .checklist-item.active { background: var(--accent-soft); }
     .checklist-checkbox {
       flex-shrink: 0; width: 22px; height: 22px;
       display: inline-flex; align-items: center; justify-content: center;
       border: none; background: transparent;
-      color: #64748b; cursor: pointer;
+      color: var(--text-muted); cursor: pointer;
       padding: 0; border-radius: 3px;
     }
-    .checklist-checkbox:hover { background: #e2e8f0; }
-    .checklist-item.checked .checklist-checkbox { color: #3b82f6; }
+    .checklist-checkbox:hover { background: var(--surface-active); }
+    .checklist-item.checked .checklist-checkbox { color: var(--accent); }
     .checklist-content {
       flex: 1; min-width: 0;
       font-size: 13px; line-height: 1.5; outline: none;
       padding: 2px 0; min-height: 20px;
-      word-break: break-word;
+      word-break: break-word; color: var(--text);
       user-select: text; -webkit-user-select: text;
       white-space: pre-wrap;
     }
-    .checklist-item.checked .checklist-content { text-decoration: line-through; color: #94a3b8; }
-    .checklist-content:empty::before { content: 'Item...'; color: #cbd5e1; pointer-events: none; }
+    .checklist-item.checked .checklist-content { text-decoration: line-through; color: var(--text-faint); }
+    .checklist-content:empty::before { content: 'Item...'; color: var(--text-placeholder); pointer-events: none; }
     .checklist-remove {
       flex-shrink: 0; width: 20px; height: 20px;
       display: inline-flex; align-items: center; justify-content: center;
       border: none; background: transparent;
-      color: #cbd5e1; cursor: pointer;
+      color: var(--text-placeholder); cursor: pointer;
       padding: 0; border-radius: 3px;
       opacity: 0; transition: opacity 0.12s;
     }
     .checklist-item:hover .checklist-remove { opacity: 1; }
     .checklist-remove:hover { background: #fee2e2; color: #ef4444; }
 
+    /* ===== CALENDÁRIO ===== */
     .calendar-wrap {
       display: flex; flex-direction: column;
       width: 100%; height: 100%; padding: 8px; gap: 6px;
-      background: #fff; border-radius: 0 0 8px 8px; overflow-y: auto;
+      background: var(--surface); border-radius: 0 0 8px 8px; overflow-y: auto;
     }
     .calendar-mode-row { display: flex; gap: 4px; justify-content: center; }
     .calendar-mode-btn {
       padding: 3px 10px; font-size: 11px; line-height: 1.2;
-      border: 1px solid #e2e8f0; border-radius: 4px;
-      background: #fff; color: #475569; cursor: pointer;
+      border: 1px solid var(--border); border-radius: 4px;
+      background: var(--surface); color: var(--text-secondary); cursor: pointer;
       transition: all 0.12s;
     }
-    .calendar-mode-btn:hover { background: #f1f5f9; }
-    .calendar-mode-btn.active { background: #3b82f6; color: #fff; border-color: #3b82f6; }
+    .calendar-mode-btn:hover { background: var(--surface-hover); }
+    .calendar-mode-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
     .calendar-nav-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
     .calendar-nav-btn {
       width: 24px; height: 24px;
       display: inline-flex; align-items: center; justify-content: center;
       border: none; background: transparent; border-radius: 4px;
-      color: #475569; cursor: pointer;
+      color: var(--text-secondary); cursor: pointer;
     }
-    .calendar-nav-btn:hover { background: #f1f5f9; }
-    .calendar-title { font-size: 12px; font-weight: 600; color: #334155; }
+    .calendar-nav-btn:hover { background: var(--surface-hover); }
+    .calendar-title { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
     .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; grid-auto-rows: 28px; }
     .calendar-weekday {
       text-align: center; font-size: 10px; font-weight: 600;
-      color: #94a3b8; padding: 4px 0;
+      color: var(--text-faint); padding: 4px 0;
       text-transform: uppercase; letter-spacing: 0.04em;
     }
     .calendar-day {
       display: flex; align-items: center; justify-content: center;
       font-size: 11px; border: none; background: transparent;
-      border-radius: 4px; color: #334155; cursor: pointer;
+      border-radius: 4px; color: var(--text-strong); cursor: pointer;
       padding: 0; position: relative; transition: background 0.1s;
     }
-    .calendar-day:hover { background: #f1f5f9; }
-    .calendar-day.other-month { color: #cbd5e1; cursor: default; pointer-events: none; }
-    .calendar-day.today { font-weight: 700; color: #3b82f6; box-shadow: inset 0 0 0 1px #3b82f6; }
-    .calendar-day.selected { background: #3b82f6; color: #fff; font-weight: 600; }
-    .calendar-day.selected:hover { background: #2563eb; }
-    .calendar-day.in-range { background: rgba(59, 130, 246, 0.15); color: #1e40af; border-radius: 0; }
-    .calendar-day.in-range:hover { background: rgba(59, 130, 246, 0.25); }
+    .calendar-day:hover { background: var(--surface-hover); }
+    .calendar-day.other-month { color: var(--text-placeholder); cursor: default; pointer-events: none; }
+    .calendar-day.today { font-weight: 700; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    .calendar-day.selected { background: var(--accent); color: #fff; font-weight: 600; }
+    .calendar-day.selected:hover { background: var(--accent-hover); }
+    .calendar-day.in-range { background: var(--accent-soft-2); color: var(--accent-text); border-radius: 0; }
+    .calendar-day.in-range:hover { background: var(--accent-soft); }
     .calendar-day.range-start {
-      background: #3b82f6; color: #fff; font-weight: 600;
+      background: var(--accent); color: #fff; font-weight: 600;
       border-radius: 4px 0 0 4px;
     }
     .calendar-day.range-end {
-      background: #3b82f6; color: #fff; font-weight: 600;
+      background: var(--accent); color: #fff; font-weight: 600;
       border-radius: 0 4px 4px 0;
     }
     .calendar-day.range-start.range-end { border-radius: 4px; }
-    .calendar-day.range-start:hover, .calendar-day.range-end:hover { background: #2563eb; }
+    .calendar-day.range-start:hover, .calendar-day.range-end:hover { background: var(--accent-hover); }
     .calendar-info {
-      font-size: 11px; color: #475569;
-      padding: 6px 8px; background: #f8fafc;
+      font-size: 11px; color: var(--text-secondary);
+      padding: 6px 8px; background: var(--surface-2);
       border-radius: 6px; text-align: center; line-height: 1.5;
       display: flex; align-items: center; justify-content: center;
       gap: 8px; flex-wrap: wrap; min-height: 42px;
     }
-    .calendar-info strong { color: #1e293b; }
-    .calendar-info .dow { color: #3b82f6; font-weight: 700; display: block; }
+    .calendar-info strong { color: var(--text); }
+    .calendar-info .dow { color: var(--accent); font-weight: 700; display: block; }
     .calendar-clear {
       width: 20px; height: 20px;
       display: inline-flex; align-items: center; justify-content: center;
       border: none; background: transparent;
-      color: #94a3b8; cursor: pointer;
+      color: var(--text-faint); cursor: pointer;
       border-radius: 3px; padding: 0; flex-shrink: 0;
     }
     .calendar-clear:hover { background: #fee2e2; color: #ef4444; }
 
+    /* ===== IMAGEM ===== */
     .image-wrap {
       width: 100%; height: 100%;
       display: flex; align-items: center; justify-content: center;
-      background: #f1f5f9;
+      background: var(--surface-3);
       border-radius: 0 0 8px 8px; overflow: hidden;
     }
     .image-content {
@@ -285,20 +365,20 @@
     .image-option {
       display: flex; align-items: center; justify-content: center; gap: 6px;
       padding: 6px 12px;
-      background: #fff; border: 1px solid #e2e8f0;
+      background: var(--surface); border: 1px solid var(--border);
       border-radius: 6px;
-      color: #475569; font-size: 12px;
+      color: var(--text-secondary); font-size: 12px;
       cursor: pointer; transition: all 0.15s ease; white-space: nowrap;
     }
-    .image-option:hover { background: #f1f5f9; border-color: #cbd5e1; }
-    .image-option:active { background: #e2e8f0; }
+    .image-option:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+    .image-option:active { background: var(--surface-active); }
     .image-loading {
-      font-size: 12px; color: #64748b;
+      font-size: 12px; color: var(--text-muted);
       display: flex; flex-direction: column; align-items: center; gap: 4px;
     }
     .image-loading .spinner {
       width: 20px; height: 20px;
-      border: 2px solid #cbd5e1; border-top-color: #3b82f6;
+      border: 2px solid var(--border-strong); border-top-color: var(--accent);
       border-radius: 50%; animation: spin 0.8s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
@@ -306,7 +386,7 @@
     /* ===== GALERIA ===== */
     .gallery-wrap {
       width: 100%; height: 100%; padding: 6px;
-      background: #fff; border-radius: 0 0 8px 8px;
+      background: var(--surface); border-radius: 0 0 8px 8px;
       overflow-y: auto;
       display: flex; flex-direction: column;
     }
@@ -318,7 +398,7 @@
     .gallery-item {
       position: relative;
       aspect-ratio: 1 / 1;
-      background: #f1f5f9;
+      background: var(--surface-3);
       border-radius: 4px;
       overflow: hidden;
     }
@@ -348,23 +428,23 @@
     .gallery-remove .material-symbols-outlined { font-size: 14px; }
     .gallery-add {
       aspect-ratio: 1 / 1;
-      border: 2px dashed #cbd5e1;
-      background: #f8fafc;
+      border: 2px dashed var(--border-strong);
+      background: var(--surface-2);
       border-radius: 4px;
       display: flex;
       flex-direction: column;
       align-items: center; justify-content: center;
       gap: 2px;
-      color: #94a3b8;
+      color: var(--text-faint);
       cursor: pointer;
       font-size: 10px;
       padding: 4px;
       transition: all 0.12s;
     }
     .gallery-add:hover {
-      background: #f1f5f9;
-      border-color: #94a3b8;
-      color: #475569;
+      background: var(--surface-hover);
+      border-color: var(--text-muted);
+      color: var(--text-secondary);
     }
     .gallery-add .material-symbols-outlined { font-size: 20px; }
     .gallery-empty {
@@ -379,14 +459,15 @@
     .gallery-empty-title {
       text-align: center;
       font-size: 11px;
-      color: #94a3b8;
+      color: var(--text-faint);
       margin-bottom: 4px;
     }
 
+    /* ===== MAPA / YOUTUBE ===== */
     .map-wrap {
       width: 100%; height: 100%;
       display: flex; align-items: center; justify-content: center;
-      background: #f1f5f9;
+      background: var(--surface-3);
       border-radius: 0 0 8px 8px; overflow: hidden;
     }
     .map-iframe { width: 100%; height: 100%; border: none; display: block; pointer-events: none; }
@@ -395,8 +476,8 @@
       align-items: center; justify-content: center;
       padding: 12px; width: 100%;
     }
-    .map-empty p { font-size: 12px; color: #64748b; margin: 0; text-align: center; line-height: 1.4; }
-    .map-empty small { font-size: 11px; color: #94a3b8; }
+    .map-empty p { font-size: 12px; color: var(--text-muted); margin: 0; text-align: center; line-height: 1.4; }
+    .map-empty small { font-size: 11px; color: var(--text-faint); }
 
     .youtube-wrap {
       width: 100%; height: 100%;
@@ -406,10 +487,12 @@
     }
     .youtube-iframe { width: 100%; height: 100%; border: none; display: block; pointer-events: none; }
 
+    /* ===== TOOLBARS FLUTUANTES (escuras por natureza) ===== */
     #floating-toolbar, #table-config-toolbar {
       position: fixed; z-index: 100;
       display: flex; align-items: center; gap: 2px;
       padding: 4px; background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.06);
       border-radius: 8px;
       box-shadow: 0 10px 30px rgba(0,0,0,0.25);
       user-select: none;
@@ -458,31 +541,31 @@
   <div id="viewport"><div id="world"></div></div>
 
   <div id="toast"
-       class="fixed top-4 right-4 z-[200] bg-slate-800 text-white text-sm px-4 py-2.5 rounded-xl shadow-2xl opacity-0 pointer-events-none transition-all duration-300">
+       class="fixed top-4 right-4 z-[200] bg-slate-800 dark:bg-slate-700 text-white text-sm px-4 py-2.5 rounded-xl shadow-2xl opacity-0 pointer-events-none transition-all duration-300">
   </div>
 
   <div class="fixed top-4 left-4 z-30">
     <button id="btn-menu"
-            class="flex items-center justify-center w-12 h-12 bg-white rounded-xl shadow-lg border border-slate-200 hover:bg-slate-50 active:bg-slate-100 text-slate-700 transition-colors"
+            class="flex items-center justify-center w-12 h-12 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 active:bg-slate-100 dark:active:bg-slate-600 text-slate-700 dark:text-slate-200 transition-colors"
             title="Menu">
       <span class="material-symbols-outlined">menu</span>
     </button>
 
     <div id="main-menu"
-         class="hidden absolute top-full mt-2 left-0 bg-white rounded-xl shadow-lg border border-slate-200 p-1 w-56">
+         class="hidden absolute top-full mt-2 left-0 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 p-1 w-56">
       <button id="btn-export"
-              class="flex items-center gap-2 w-full px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 text-left">
-        <span class="material-symbols-outlined text-slate-600">download</span>
-        <span class="text-sm text-slate-700">Exportar Canvas</span>
+              class="flex items-center gap-2 w-full px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 dark:active:bg-slate-600 text-left">
+        <span class="material-symbols-outlined text-slate-600 dark:text-slate-300">download</span>
+        <span class="text-sm text-slate-700 dark:text-slate-200">Exportar Canvas</span>
       </button>
       <button id="btn-import"
-              class="flex items-center gap-2 w-full px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 text-left">
-        <span class="material-symbols-outlined text-slate-600">upload</span>
-        <span class="text-sm text-slate-700">Importar Canvas</span>
+              class="flex items-center gap-2 w-full px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 dark:active:bg-slate-600 text-left">
+        <span class="material-symbols-outlined text-slate-600 dark:text-slate-300">upload</span>
+        <span class="text-sm text-slate-700 dark:text-slate-200">Importar Canvas</span>
       </button>
-      <div class="my-1 border-t border-slate-100"></div>
+      <div class="my-1 border-t border-slate-100 dark:border-slate-700"></div>
       <button id="btn-clear"
-              class="flex items-center gap-2 w-full px-3 py-2 rounded-lg hover:bg-red-50 active:bg-red-100 text-left text-red-600">
+              class="flex items-center gap-2 w-full px-3 py-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/30 active:bg-red-100 dark:active:bg-red-900/50 text-left text-red-600 dark:text-red-400">
         <span class="material-symbols-outlined">delete_sweep</span>
         <span class="text-sm">Limpar canvas</span>
       </button>
@@ -494,76 +577,81 @@
   </div>
 
   <div class="fixed top-4 left-1/2 -translate-x-1/2 select-none pointer-events-none z-10">
-    <h1 class="text-base font-semibold text-slate-500">Infinite Canvas</h1>
+    <h1 class="text-base font-semibold text-slate-500 dark:text-slate-400">Infinite Canvas</h1>
   </div>
 
   <div class="fixed bottom-4 left-4 z-20">
     <div id="objects-panel"
-         class="hidden mb-2 bg-white rounded-xl shadow-lg border border-slate-200 p-1 w-48">
+         class="hidden mb-2 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 p-1 w-48">
       <div draggable="true" data-type="table"
-           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 cursor-grab select-none">
-        <span class="material-symbols-outlined text-slate-600">table_chart</span>
-        <span class="text-sm text-slate-700">Tabela</span>
+           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 dark:active:bg-slate-600 cursor-grab select-none">
+        <span class="material-symbols-outlined text-slate-600 dark:text-slate-300">table_chart</span>
+        <span class="text-sm text-slate-700 dark:text-slate-200">Tabela</span>
       </div>
       <div draggable="true" data-type="note"
-           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 cursor-grab select-none">
-        <span class="material-symbols-outlined text-slate-600">sticky_note_2</span>
-        <span class="text-sm text-slate-700">Anotação</span>
+           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 dark:active:bg-slate-600 cursor-grab select-none">
+        <span class="material-symbols-outlined text-slate-600 dark:text-slate-300">sticky_note_2</span>
+        <span class="text-sm text-slate-700 dark:text-slate-200">Anotação</span>
       </div>
       <div draggable="true" data-type="text"
-           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 cursor-grab select-none">
-        <span class="material-symbols-outlined text-slate-600">notes</span>
-        <span class="text-sm text-slate-700">Texto</span>
+           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 dark:active:bg-slate-600 cursor-grab select-none">
+        <span class="material-symbols-outlined text-slate-600 dark:text-slate-300">notes</span>
+        <span class="text-sm text-slate-700 dark:text-slate-200">Texto</span>
       </div>
       <div draggable="true" data-type="checklist"
-           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 cursor-grab select-none">
-        <span class="material-symbols-outlined text-slate-600">checklist</span>
-        <span class="text-sm text-slate-700">Checklist</span>
+           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 dark:active:bg-slate-600 cursor-grab select-none">
+        <span class="material-symbols-outlined text-slate-600 dark:text-slate-300">checklist</span>
+        <span class="text-sm text-slate-700 dark:text-slate-200">Checklist</span>
       </div>
       <div draggable="true" data-type="calendar"
-           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 cursor-grab select-none">
-        <span class="material-symbols-outlined text-slate-600">calendar_month</span>
-        <span class="text-sm text-slate-700">Calendário</span>
+           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 dark:active:bg-slate-600 cursor-grab select-none">
+        <span class="material-symbols-outlined text-slate-600 dark:text-slate-300">calendar_month</span>
+        <span class="text-sm text-slate-700 dark:text-slate-200">Calendário</span>
       </div>
       <div draggable="true" data-type="image"
-           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 cursor-grab select-none">
-        <span class="material-symbols-outlined text-slate-600">image</span>
-        <span class="text-sm text-slate-700">Imagem</span>
+           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 dark:active:bg-slate-600 cursor-grab select-none">
+        <span class="material-symbols-outlined text-slate-600 dark:text-slate-300">image</span>
+        <span class="text-sm text-slate-700 dark:text-slate-200">Imagem</span>
       </div>
       <div draggable="true" data-type="gallery"
-           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 cursor-grab select-none">
-        <span class="material-symbols-outlined text-slate-600">photo_library</span>
-        <span class="text-sm text-slate-700">Galeria</span>
+           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 dark:active:bg-slate-600 cursor-grab select-none">
+        <span class="material-symbols-outlined text-slate-600 dark:text-slate-300">photo_library</span>
+        <span class="text-sm text-slate-700 dark:text-slate-200">Galeria</span>
       </div>
       <div draggable="true" data-type="map"
-           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 cursor-grab select-none">
-        <span class="material-symbols-outlined text-slate-600">map</span>
-        <span class="text-sm text-slate-700">Mapa</span>
+           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 dark:active:bg-slate-600 cursor-grab select-none">
+        <span class="material-symbols-outlined text-slate-600 dark:text-slate-300">map</span>
+        <span class="text-sm text-slate-700 dark:text-slate-200">Mapa</span>
       </div>
       <div draggable="true" data-type="youtube"
-           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 active:bg-slate-200 cursor-grab select-none">
-        <span class="material-symbols-outlined text-slate-600">smart_display</span>
-        <span class="text-sm text-slate-700">YouTube</span>
+           class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 dark:active:bg-slate-600 cursor-grab select-none">
+        <span class="material-symbols-outlined text-slate-600 dark:text-slate-300">smart_display</span>
+        <span class="text-sm text-slate-700 dark:text-slate-200">YouTube</span>
       </div>
     </div>
     <button id="btn-objects"
-            class="flex items-center justify-center w-12 h-12 bg-white rounded-xl shadow-lg border border-slate-200 hover:bg-slate-50 active:bg-slate-100 text-slate-700 transition-colors"
+            class="flex items-center justify-center w-12 h-12 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 active:bg-slate-100 dark:active:bg-slate-600 text-slate-700 dark:text-slate-200 transition-colors"
             title="Adicionar objeto">
       <span class="material-symbols-outlined">widgets</span>
     </button>
   </div>
 
-  <div class="fixed bottom-4 right-4 flex items-center gap-1 bg-white/90 backdrop-blur rounded-xl shadow-lg border border-slate-200 px-2 py-1.5 select-none z-10">
-    <span id="zoom-label" class="text-sm font-medium text-slate-700 w-12 text-center">100%</span>
+  <div class="fixed bottom-4 right-4 flex items-center gap-1 bg-white/90 dark:bg-slate-800/90 backdrop-blur rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 px-2 py-1.5 select-none z-10">
+    <span id="zoom-label" class="text-sm font-medium text-slate-700 dark:text-slate-200 w-12 text-center">100%</span>
     <button id="btn-reset"
-            class="flex items-center justify-center w-8 h-8 rounded-lg hover:bg-slate-100 active:bg-slate-200 text-slate-600 transition-colors"
+            class="flex items-center justify-center w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 dark:active:bg-slate-600 text-slate-600 dark:text-slate-300 transition-colors"
             title="Resetar zoom e posição">
       <span class="material-symbols-outlined" style="font-size:18px">restart_alt</span>
     </button>
+    <button id="btn-theme"
+            class="flex items-center justify-center w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 dark:active:bg-slate-600 text-slate-600 dark:text-slate-300 transition-colors"
+            title="Alternar tema">
+      <span class="material-symbols-outlined" style="font-size:18px">dark_mode</span>
+    </button>
   </div>
 
-  <div class="fixed bottom-4 left-1/2 -translate-x-1/2 text-xs text-slate-400 select-none pointer-events-none z-10 text-center">
-    Botão direito: mover &nbsp;•&nbsp; Scroll: zoom &nbsp;•&nbsp; Delete: apagar
+  <div class="fixed bottom-4 left-1/2 -translate-x-1/2 text-xs text-slate-400 dark:text-slate-500 select-none pointer-events-none z-10 text-center">
+    Botão direito: mover &nbsp;•&nbsp; Scroll: zoom &nbsp;•&nbsp; Delete: apagar &nbsp;•&nbsp; Ctrl+S: salvar
     <br />
     Ctrl+C / Ctrl+X / Ctrl+V: copiar, recortar e colar objetos
   </div>
@@ -599,6 +687,7 @@
     /* Dirty / cache */
     let isDirty = false;
     let isRestoring = false;
+    let isExporting = false;
     let autoSaveTimeout = null;
     let toastTimeout = null;
 
@@ -607,8 +696,35 @@
     const zoomLabel = document.getElementById('zoom-label');
     const imageFileInput = document.getElementById('image-file-input');
     const galleryFileInput = document.getElementById('gallery-file-input');
+    const btnTheme = document.getElementById('btn-theme');
 
     try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
+
+    /* =====================================================================
+       TEMA
+       ===================================================================== */
+    function updateThemeIcon() {
+      if (!btnTheme) return;
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      const icon = btnTheme.querySelector('.material-symbols-outlined');
+      if (icon) icon.textContent = isDark ? 'light_mode' : 'dark_mode';
+      btnTheme.title = isDark ? 'Mudar para tema claro' : 'Mudar para tema escuro';
+    }
+    if (btnTheme) {
+      btnTheme.addEventListener('click', () => {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        if (isDark) {
+          document.documentElement.removeAttribute('data-theme');
+          document.documentElement.classList.remove('dark');
+          try { localStorage.setItem('infinite-canvas-theme', 'light'); } catch (e) {}
+        } else {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          document.documentElement.classList.add('dark');
+          try { localStorage.setItem('infinite-canvas-theme', 'dark'); } catch (e) {}
+        }
+        updateThemeIcon();
+      });
+    }
 
     /* =====================================================================
        TOAST
@@ -760,7 +876,6 @@
     function dateFromIso(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
     function isValidIso(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s); }
 
-    /* Conta usos de uma imageKey em outros objetos (exclui um objId) */
     function isImageKeyUsedElsewhere(imageKey, excludeObjId) {
       if (!imageKey) return false;
       return state.objects.some((o) => {
@@ -1104,7 +1219,6 @@
 
       if (img.imageKey && state.images.has(img.imageKey)) {
         if (!isImageKeyUsedElsewhere(img.imageKey, objId)) {
-          // Also check other items in same gallery (except the one being removed)
           const usedInSameGallery = obj.data.images.some((it, j) => j !== idx && it.imageKey === img.imageKey);
           if (!usedInSameGallery) state.images.delete(img.imageKey);
         }
@@ -1621,14 +1735,14 @@
     }
     function buildCalendarInfoHtml(obj) {
       if (obj.data.mode === 'single') {
-        if (!obj.data.selectedDate) return '<span style="color:#94a3b8">Clique em um dia para selecionar</span>';
+        if (!obj.data.selectedDate) return '<span style="color:var(--text-faint)">Clique em um dia para selecionar</span>';
         const d = dateFromIso(obj.data.selectedDate);
         return `<span><span class="dow">${WEEKDAYS_FULL[d.getDay()]}</span><strong>${pad2(d.getDate())} de ${MONTHS[d.getMonth()]} de ${d.getFullYear()}</strong></span>`;
       }
-      if (!obj.data.startDate) return '<span style="color:#94a3b8">Clique no dia inicial do período</span>';
+      if (!obj.data.startDate) return '<span style="color:var(--text-faint)">Clique no dia inicial do período</span>';
       if (!obj.data.endDate) {
         const s = dateFromIso(obj.data.startDate);
-        return `<span><span class="dow">${WEEKDAYS_FULL[s.getDay()]}</span><strong>${pad2(s.getDate())} de ${MONTHS[s.getMonth()]}</strong> <span style="color:#94a3b8">— clique no dia final</span></span>`;
+        return `<span><span class="dow">${WEEKDAYS_FULL[s.getDay()]}</span><strong>${pad2(s.getDate())} de ${MONTHS[s.getMonth()]}</strong> <span style="color:var(--text-faint)">— clique no dia final</span></span>`;
       }
       const s = dateFromIso(obj.data.startDate);
       const e = dateFromIso(obj.data.endDate);
@@ -1816,7 +1930,7 @@
         const empty = document.createElement('div');
         empty.className = 'map-empty';
         empty.innerHTML = `
-          <span class="material-symbols-outlined" style="font-size:32px;color:#94a3b8">location_on</span>
+          <span class="material-symbols-outlined" style="font-size:32px;color:var(--text-faint)">location_on</span>
           <p>Cole um link do Google Maps<br><small>Ex: https://www.google.com/maps/@-23.55,-46.63,15z</small><br><small>ou "Tóquio"</small></p>
         `;
         const btn = document.createElement('button');
@@ -2149,7 +2263,6 @@
       copy.id = 'obj_' + Math.random().toString(36).slice(2, 9);
       copy.x += 24; copy.y += 24;
 
-      // Regenera blobs URLs para não compartilhar (mas compartilha a imageKey)
       if (copy.type === 'image' && copy.data.imageKey && state.images.has(copy.data.imageKey)) {
         copy.data.src = URL.createObjectURL(state.images.get(copy.data.imageKey));
       } else if (copy.type === 'gallery' && Array.isArray(copy.data.images)) {
@@ -2224,6 +2337,14 @@
       const ae = document.activeElement;
       const inEditable = ae && (ae.isContentEditable || ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
       const mod = e.ctrlKey || e.metaKey;
+
+      /* Ctrl/Cmd+S — salvar canvas (ZIP) sem abrir o diálogo do navegador */
+      if (mod && (e.key === 's' || e.key === 'S')) {
+        e.preventDefault();
+        exportCanvas();
+        return;
+      }
+
       if (mod && (e.key === 'c' || e.key === 'C')) {
         if (inEditable || !state.selectedId) return;
         e.preventDefault();
@@ -2413,9 +2534,10 @@
       hideTableConfigToolbar();
     }
 
-    /* ===== EXPORTAR ===== */
-    document.getElementById('btn-export').addEventListener('click', async () => {
-      closeMenus();
+    /* ===== EXPORTAR / SALVAR (função reutilizada pelo Ctrl+S) ===== */
+    async function exportCanvas() {
+      if (isExporting) return;
+      isExporting = true;
       try {
         const zip = new JSZip();
         const stateToSave = {
@@ -2439,8 +2561,17 @@
         const cacheData = await buildCacheData();
         await saveToCache(CACHE_KEY, cacheData);
         markClean();
-        showToast('Canvas exportado');
-      } catch (err) { alert('Erro ao exportar: ' + err.message); }
+        showToast('Canvas salvo');
+      } catch (err) {
+        alert('Erro ao salvar: ' + err.message);
+      } finally {
+        isExporting = false;
+      }
+    }
+
+    document.getElementById('btn-export').addEventListener('click', () => {
+      closeMenus();
+      exportCanvas();
     });
 
     /* ===== IMPORTAR ===== */
@@ -2590,6 +2721,7 @@
     (async () => {
       floatingToolbar = createFloatingToolbar();
       tableConfigToolbar = createTableConfigToolbar();
+      updateThemeIcon();
 
       document.addEventListener('selectionchange', () => {
         clearTimeout(updateFloatingToolbar._t);
