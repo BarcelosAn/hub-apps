@@ -516,6 +516,17 @@
       </div>
 
       <div class="toolbar" id="toolbar">
+        <button class="toolbar-btn" data-cmd="undo" title="Desfazer (Ctrl+Z)"
+                aria-label="Desfazer">
+          <span class="material-symbols-outlined">undo</span>
+        </button>
+        <button class="toolbar-btn" data-cmd="redo" title="Refazer (Ctrl+Y)"
+                aria-label="Refazer">
+          <span class="material-symbols-outlined">redo</span>
+        </button>
+
+        <div class="toolbar-divider"></div>
+
         <button class="toolbar-btn" data-cmd="h1" title="Título 1 (H1)"
                 aria-label="Título 1">
           <span class="material-symbols-outlined">format_h1</span>
@@ -582,6 +593,8 @@
       <h2 id="commandsModalTitle">Comandos</h2>
       <table class="shortcuts">
         <tr><td><kbd>Ctrl/Cmd+S</kbd></td><td>Salvar</td></tr>
+        <tr><td><kbd>Ctrl/Cmd+Z</kbd></td><td>Desfazer</td></tr>
+        <tr><td><kbd>Ctrl/Cmd+Y</kbd></td><td>Refazer</td></tr>
         <tr><td><kbd>Ctrl/Cmd+B</kbd></td><td>Negrito</td></tr>
         <tr><td><kbd>Ctrl/Cmd+I</kbd></td><td>Itálico</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Fechar menu / modal / sidebar</td></tr>
@@ -699,12 +712,16 @@
       return null;
     }
 
-    /** Retorna o bloco (div/h1/h2/h3/p) que contém o node, ou null. */
+    /**
+     * Retorna o bloco (div/h1/h2/h3/p) que contém o node, ou null.
+     * Exige que o bloco seja um ELEMENT_NODE filho direto de bodyInput.
+     */
     function findBlockForNode(node) {
       if (!node) return null;
       let current = node;
       while (current && current !== bodyInput) {
-        if (current.parentNode === bodyInput) {
+        if (current.nodeType === Node.ELEMENT_NODE &&
+            current.parentNode === bodyInput) {
           return current;
         }
         current = current.parentNode;
@@ -813,7 +830,9 @@
         const tag = child.tagName.toLowerCase();
 
         if (tag === 'h1' || tag === 'h2' || tag === 'h3') {
-          const content = Array.from(child.childNodes).map(inlineNodeToMarkdown).join('');
+          let content = Array.from(child.childNodes).map(inlineNodeToMarkdown).join('');
+          // Remove <br> placeholders (newlines) do conteúdo do heading
+          content = content.replace(/\n/g, '');
           lines.push('#'.repeat(Number(tag[1])) + ' ' + content);
         } else if (tag === 'div' || tag === 'p') {
           const hasContent = child.textContent !== '' ||
@@ -984,6 +1003,10 @@
 
     /* =========================================================
        Input rule — heading (# , ## , ### )
+
+       Usa Range.toString() para pegar o texto do início do bloco
+       até o cursor — funciona independente de <br>, <span> ou
+       estrutura de nós anterior.
        ========================================================= */
     function applyHeadingRule() {
       if (applyingRules) return;
@@ -992,14 +1015,19 @@
       if (!sel.rangeCount || !sel.isCollapsed) return;
 
       const range = sel.getRangeAt(0);
-      if (range.startContainer.nodeType !== Node.TEXT_NODE) return;
-
-      const textNode = range.startContainer;
-      const block = findBlockForNode(textNode);
+      const block = findBlockForNode(range.startContainer);
       if (!block || block === bodyInput) return;
-      if (block.firstChild !== textNode) return;
 
-      const textBeforeCursor = textNode.textContent.slice(0, range.startOffset);
+      // Texto do início do bloco até o cursor (ignora <br>, etc.)
+      const textBeforeRange = document.createRange();
+      try {
+        textBeforeRange.setStart(block, 0);
+        textBeforeRange.setEnd(range.startContainer, range.startOffset);
+      } catch (e) {
+        return;
+      }
+
+      const textBeforeCursor = textBeforeRange.toString();
 
       let level = 0;
       if (textBeforeCursor === '### ') level = 3;
@@ -1007,42 +1035,39 @@
       else if (textBeforeCursor === '# ') level = 1;
       else return;
 
-      const tag = 'h' + level;
-      const markerLength = level + 1;
-
       applyingRules = true;
       try {
-        // 1. Delete o marcador
-        const markerRange = document.createRange();
-        markerRange.setStart(textNode, 0);
-        markerRange.setEnd(textNode, markerLength);
+        // 1. Remove o marcador (seleciona do início do bloco até o cursor)
         sel.removeAllRanges();
-        sel.addRange(markerRange);
+        sel.addRange(textBeforeRange);
         document.execCommand('delete');
 
-        // 2. Converte o bloco para heading
+        // 2. Garante que o bloco tenha conteúdo para formatBlock funcionar
+        if (!block.firstChild) {
+          block.appendChild(document.createElement('br'));
+        }
+
+        // 3. Converte o bloco para heading
+        const tag = 'h' + level;
         document.execCommand('formatBlock', false, '<' + tag + '>');
 
-        // 3. Verifica se funcionou; fallback manual
+        // 4. Verifica se funcionou; se não, fallback manual
         let newBlock = findBlockForNode(window.getSelection().anchorNode);
         if (!newBlock || newBlock.tagName.toLowerCase() !== tag) {
-          if (newBlock) {
+          const target = block;
+          if (target && target.parentNode) {
             const manual = document.createElement(tag);
-            while (newBlock.firstChild) manual.appendChild(newBlock.firstChild);
+            while (target.firstChild) manual.appendChild(target.firstChild);
             if (!manual.firstChild) manual.appendChild(document.createElement('br'));
-            newBlock.parentNode.replaceChild(manual, newBlock);
+            target.parentNode.replaceChild(manual, target);
             newBlock = manual;
           }
         }
 
-        // 4. Cursor no início do heading
+        // 5. Cursor no início do heading
         if (newBlock) {
           const newRange = document.createRange();
-          if (newBlock.firstChild && newBlock.firstChild.nodeType === Node.TEXT_NODE) {
-            newRange.setStart(newBlock.firstChild, 0);
-          } else {
-            newRange.setStart(newBlock, 0);
-          }
+          newRange.setStart(newBlock, 0);
           newRange.collapse(true);
           sel.removeAllRanges();
           sel.addRange(newRange);
@@ -1080,7 +1105,6 @@
         return;
       }
 
-      // Extrai conteúdo após o cursor
       const afterRange = document.createRange();
       afterRange.setStart(range.endContainer, range.endOffset);
       afterRange.setEnd(block, block.childNodes.length);
@@ -1146,7 +1170,7 @@
       const targetTag = 'h' + level;
 
       if (currentTag === targetTag) {
-        // Toggle off — manual DOM
+        // Toggle off — volta para <div>
         const savedRange = range.cloneRange();
         const newBlock = document.createElement('div');
         while (block.firstChild) newBlock.appendChild(block.firstChild);
@@ -1164,10 +1188,8 @@
           sel.addRange(r);
         }
       } else {
-        // Convert via formatBlock (undoable)
         document.execCommand('formatBlock', false, '<' + targetTag + '>');
 
-        // Fallback manual se formatBlock falhar
         const newBlock = findBlockForNode(window.getSelection().anchorNode);
         if (newBlock && newBlock.tagName.toLowerCase() !== targetTag) {
           const manual = document.createElement(targetTag);
@@ -1182,6 +1204,17 @@
 
     function applyToolbarCommand(cmd) {
       if (!bodyInput.isContentEditable) return;
+
+      // Undo / Redo — comandos globais
+      if (cmd === 'undo' || cmd === 'redo') {
+        if (!bodyInput.contains(document.activeElement)) {
+          bodyInput.focus();
+        }
+        document.execCommand(cmd);
+        updateToolbarState();
+        return;
+      }
+
       bodyInput.focus();
 
       if (cmd === 'bold') {
@@ -1751,7 +1784,10 @@
        Eventos — corpo (contenteditable)
        ========================================================= */
     bodyInput.addEventListener('input', (e) => {
-      if (!e.isComposing && e.inputType === 'insertText') {
+      const isTextInput = e.inputType === 'insertText' ||
+                          e.inputType === 'insertSpace';
+
+      if (!e.isComposing && isTextInput) {
         applyHeadingRule();
         applyInputRules();
       }
