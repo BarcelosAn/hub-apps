@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notas</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+
+  <!-- Anti-flash: aplica tema antes do primeiro paint -->
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('theme');
+        if (!t) {
+          t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        if (t === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <style>
+    :root {
+      --background: #fafafa;
+      --surface: #ffffff;
+      --surface-2: #f5f5f5;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #f59e0b;
+      --accent-hover: #d97706;
+      --accent-soft: #fef3c7;
+      --accent-fg: #1c1917;
+      --danger: #ef4444;
+      --danger-soft: #fee2e2;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+    }
+
+    [data-theme="dark"] {
+      --background: #0a0a0a;
+      --surface: #141414;
+      --surface-2: #1f1f1f;
+      --text: #fafafa;
+      --text-muted: #a1a1aa;
+      --border: #262626;
+      --accent: #f59e0b;
+      --accent-hover: #fbbf24;
+      --accent-soft: rgba(245, 158, 11, 0.16);
+      --accent-fg: #1c1917;
+      --danger: #f87171;
+      --danger-soft: rgba(239, 68, 68, 0.16);
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body { height: 100%; }
+
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--background);
+      color: var(--text);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body, .sidebar, .editor, .menu, .editor-empty, .note-item, .icon-btn,
+    .title-input, .body-input, .search, .search input, .btn-primary, .toast {
+      transition: background-color 0.2s ease, color 0.2s ease,
+                  border-color 0.2s ease, opacity 0.2s ease;
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      font-size: 22px;
+      line-height: 1;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ---------- Layout ---------- */
+    .app {
+      display: flex;
+      height: 100vh;
+      height: 100dvh;
+    }
+
+    .sidebar {
+      width: 280px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .sidebar-header {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      font-size: 15px;
+      color: var(--text);
+      padding-left: 2px;
+      white-space: nowrap;
+    }
+    .brand .material-symbols-outlined {
+      color: var(--accent);
+      font-size: 22px;
+    }
+
+    .spacer { flex: 1; }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .icon-btn:hover { background: var(--surface-2); color: var(--text); }
+    .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .icon-btn.accent { color: var(--accent); }
+    .icon-btn.accent:hover { background: var(--accent-soft); }
+    .icon-btn.danger:hover { background: var(--danger-soft); color: var(--danger); }
+    .icon-btn:disabled { opacity: 0.35; cursor: default; pointer-events: none; }
+
+    /* ---------- Search ---------- */
+    .search {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 12px 6px;
+      padding: 8px 12px;
+      background: var(--surface-2);
+      border: 1px solid transparent;
+      border-radius: 10px;
+    }
+    .search:focus-within { border-color: var(--accent); }
+    .search .material-symbols-outlined {
+      font-size: 20px;
+      color: var(--text-muted);
+    }
+    .search input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      outline: none;
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+    }
+    .search input::placeholder { color: var(--text-muted); }
+
+    /* ---------- Note list ---------- */
+    .note-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 10px 12px;
+      min-height: 0;
+    }
+
+    .note-item {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      margin-bottom: 4px;
+      background: transparent;
+    }
+    .note-item:hover { background: var(--surface-2); }
+    .note-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .note-item.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .note-item-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+    .note-item-preview {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 4px;
+    }
+    .note-item-date {
+      font-size: 11px;
+      color: var(--text-muted);
+      opacity: 0.85;
+    }
+
+    .note-empty {
+      padding: 32px 16px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    /* ---------- Editor ---------- */
+    .editor {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      background: var(--background);
+    }
+
+    .editor-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .title-input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      outline: none;
+      color: var(--text);
+      font-size: 20px;
+      font-weight: 600;
+      font-family: inherit;
+      padding: 6px 0;
+    }
+    .title-input::placeholder { color: var(--text-muted); }
+    .title-input:disabled { opacity: 0.5; }
+
+    .meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .editor-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 16px 24px;
+      min-height: 0;
+    }
+
+    .body-input {
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      border: none;
+      background: transparent;
+      outline: none;
+      resize: none;
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1.65;
+      font-family: inherit;
+      overflow-y: auto;
+    }
+    .body-input::placeholder { color: var(--text-muted); }
+    .body-input:disabled { opacity: 0.5; }
+
+    /* ---------- Empty editor ---------- */
+    .editor-empty {
+      position: absolute;
+      inset: 0;
+      background: var(--background);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      color: var(--text-muted);
+      z-index: 5;
+      text-align: center;
+      padding: 24px;
+    }
+    .editor-empty.hidden { display: none; }
+    .editor-empty > .material-symbols-outlined {
+      font-size: 56px;
+      opacity: 0.45;
+    }
+    .editor-empty p { font-size: 14px; }
+
+    /* ---------- Buttons ---------- */
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--accent-fg);
+      font-size: 14px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-primary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn-primary .material-symbols-outlined { font-size: 18px; }
+
+    /* ---------- Menu ---------- */
+    .menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 10px;
+      min-width: 210px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px;
+      box-shadow: var(--shadow);
+      z-index: 100;
+      display: none;
+    }
+    .menu.open { display: block; }
+    .menu button {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 9px 12px;
+      background: transparent;
+      border: none;
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+      cursor: pointer;
+      text-align: left;
+    }
+    .menu button:hover { background: var(--surface-2); }
+    .menu .material-symbols-outlined {
+      font-size: 20px;
+      color: var(--text-muted);
+    }
+    .menu .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 6px;
+    }
+
+    /* ---------- Toast ---------- */
+    .toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      background: var(--text);
+      color: var(--background);
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 200;
+      box-shadow: var(--shadow);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ---------- Backdrop (mobile) ---------- */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 55;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .mobile-only { display: none; }
+
+    /* ---------- Mobile ---------- */
+    @media (max-width: 768px) {
+      .mobile-only { display: inline-flex; }
+
+      .sidebar {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 60;
+        transform: translateX(-100%);
+        transition: transform 0.25s ease;
+        box-shadow: var(--shadow);
+      }
+      .sidebar.open { transform: translateX(0); }
+
+      .backdrop.show {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .editor-header { padding: 10px 14px; }
+      .editor-body { padding: 14px 16px; }
+      .title-input { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <button id="menuBtn" class="icon-btn" aria-label="Abrir menu">
+          <span class="material-symbols-outlined">menu</span>
+        </button>
+
+        <div class="brand">
+          <span class="material-symbols-outlined">sticky_note_2</span>
+          <span>Notas</span>
+        </div>
+
+        <div class="spacer"></div>
+
+        <button id="themeBtn" class="icon-btn" aria-label="Alternar tema">
+          <span class="material-symbols-outlined" id="themeIcon">dark_mode</span>
+        </button>
+
+        <button id="newBtn" class="icon-btn accent" aria-label="Nova nota">
+          <span class="material-symbols-outlined">add</span>
+        </button>
+
+        <div class="menu" id="menu" role="menu">
+          <button data-action="export" role="menuitem">
+            <span class="material-symbols-outlined">download</span>
+            Exportar
+          </button>
+          <button data-action="import" role="menuitem">
+            <span class="material-symbols-outlined">upload</span>
+            Importar
+          </button>
+          <div class="divider"></div>
+          <button data-action="theme" role="menuitem">
+            <span class="material-symbols-outlined">contrast</span>
+            Alternar tema
+          </button>
+        </div>
+      </div>
+
+      <div class="search">
+        <span class="material-symbols-outlined">search</span>
+        <input id="searchInput" type="text" placeholder="Buscar notas..."
+               autocomplete="off" spellcheck="false" />
+      </div>
+
+      <div class="note-list" id="noteList"></div>
+    </aside>
+
+    <div class="backdrop" id="backdrop"></div>
+
+    <!-- Editor -->
+    <main class="editor">
+      <div class="editor-header">
+        <button id="sidebarToggle" class="icon-btn mobile-only" aria-label="Abrir lista">
+          <span class="material-symbols-outlined">menu</span>
+        </button>
+
+        <input id="titleInput" class="title-input" type="text"
+               placeholder="Sem título" autocomplete="off" disabled />
+
+        <span id="meta" class="meta"></span>
+
+        <button id="deleteBtn" class="icon-btn danger" aria-label="Excluir nota" disabled>
+          <span class="material-symbols-outlined">delete</span>
+        </button>
+      </div>
+
+      <div class="editor-body">
+        <textarea id="bodyInput" class="body-input"
+                  placeholder="Comece a escrever..." disabled></textarea>
+      </div>
+
+      <div class="editor-empty" id="editorEmpty">
+        <span class="material-symbols-outlined">sticky_note_2</span>
+        <p>Nenhuma nota selecionada</p>
+        <button class="btn-primary" id="emptyNewBtn">
+          <span class="material-symbols-outlined">add</span>
+          Nova nota
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    /* =========================================================
+       Constantes
+       ========================================================= */
+    const DB_NAME = 'notas-app-db';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'state';
+    const CACHE_KEY = 'notas-state';
+    const THEME_KEY = 'theme'; // compartilhado com o Hub (mesma origem file://)
+
+    /* =========================================================
+       Estado
+       ========================================================= */
+    const state = {
+      notes: [],        // { id, title, body, createdAt, updatedAt }
+      selectedId: null,
+      query: ''
+    };
+
+    /* =========================================================
+       Refs de DOM
+       ========================================================= */
+    const $ = (id) => document.getElementById(id);
+
+    const sidebar       = $('sidebar');
+    const backdrop      = $('backdrop');
+    const menuBtn       = $('menuBtn');
+    const menu          = $('menu');
+    const themeBtn      = $('themeBtn');
+    const themeIcon     = $('themeIcon');
+    const newBtn        = $('newBtn');
+    const searchInput   = $('searchInput');
+    const noteList      = $('noteList');
+    const sidebarToggle = $('sidebarToggle');
+
+    const titleInput    = $('titleInput');
+    const bodyInput     = $('bodyInput');
+    const meta          = $('meta');
+    const deleteBtn     = $('deleteBtn');
+    const editorEmpty   = $('editorEmpty');
+    const emptyNewBtn   = $('emptyNewBtn');
+
+    const toastEl       = $('toast');
+
+    /* =========================================================
+       Utilidades
+       ========================================================= */
+    function uid() {
+      try {
+        if (window.crypto && typeof crypto.randomUUID === 'function') {
+          return crypto.randomUUID();
+        }
+      } catch (e) {}
+      return 'n-' + Date.now().toString(36) + '-' +
+             Math.random().toString(36).slice(2, 10);
+    }
+
+    function isMobile() {
+      return window.matchMedia('(max-width: 768px)').matches;
+    }
+
+    function formatDate(ts) {
+      const d = new Date(ts);
+      const now = new Date();
+      if (d.toDateString() === now.toDateString()) {
+        return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      }
+      const sameYear = d.getFullYear() === now.getFullYear();
+      const opts = { day: '2-digit', month: 'short' };
+      if (!sameYear) opts.year = 'numeric';
+      return d.toLocaleDateString('pt-BR', opts);
+    }
+
+    function sanitizeNote(n) {
+      return {
+        id:        (typeof n.id === 'string' && n.id) ? n.id : uid(),
+        title:     typeof n.title === 'string' ? n.title : '',
+        body:      typeof n.body === 'string' ? n.body : '',
+        createdAt: typeof n.createdAt === 'number' ? n.createdAt : Date.now(),
+        updatedAt: typeof n.updatedAt === 'number' ? n.updatedAt : Date.now()
+      };
+    }
+
+    function getSelected() {
+      return state.notes.find((n) => n.id === state.selectedId) || null;
+    }
+
+    let toastTimer = null;
+    function showToast(msg, duration) {
+      duration = duration || 2500;
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), duration);
+    }
+
+    /* =========================================================
+       IndexedDB — cache de sessão (best effort)
+       ========================================================= */
+    let dbPromise = null;
+
+    function openDB() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve, reject) => {
+        try {
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+              db.createObjectStore(STORE_NAME);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror   = () => reject(req.error);
+        } catch (e) {
+          reject(e);
+        }
+      });
+      return dbPromise;
+    }
+
+    async function saveToCache(key, value) {
+      try {
+        const db = await openDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).put(value, key);
+          tx.oncomplete = () => resolve();
+          tx.onerror    = () => reject(tx.error);
+          tx.onabort    = () => reject(tx.error);
+        });
+      } catch (e) {
+        console.warn('[Notas] Cache save failed:', e);
+      }
+    }
+
+    async function loadFromCache(key) {
+      try {
+        const db = await openDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const req = tx.objectStore(STORE_NAME).get(key);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror   = () => reject(req.error);
+        });
+      } catch (e) {
+        console.warn('[Notas] Cache load failed:', e);
+        return null;
+      }
+    }
+
+    /* =========================================================
+       Dirty tracking + auto-save
+       ========================================================= */
+    let saveTimer = null;
+
+    function markDirty() {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(async () => {
+        await saveToCache(CACHE_KEY, {
+          notes: state.notes,
+          selectedId: state.selectedId
+        });
+        renderList(); // reordena por updatedAt
+      }, 800);
+    }
+
+    /* =========================================================
+       Render — lista
+       ========================================================= */
+    function renderList() {
+      const q = state.query;
+      const scrollTop = noteList.scrollTop;
+
+      const filtered = state.notes
+        .filter((n) => {
+          if (!q) return true;
+          return n.title.toLowerCase().includes(q) ||
+                 n.body.toLowerCase().includes(q);
+        })
+        .slice()
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+
+      noteList.innerHTML = '';
+
+      if (filtered.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'note-empty';
+        empty.textContent = q ? 'Nenhum resultado' : 'Nenhuma nota ainda';
+        noteList.appendChild(empty);
+        noteList.scrollTop = scrollTop;
+        return;
+      }
+
+      for (const note of filtered) {
+        const item = document.createElement('div');
+        item.className = 'note-item' + (note.id === state.selectedId ? ' active' : '');
+        item.dataset.id = note.id;
+        item.tabIndex = 0;
+        item.setAttribute('role', 'button');
+        item.setAttribute('aria-label', note.title.trim() || 'Sem título');
+
+        const title = document.createElement('div');
+        title.className = 'note-item-title';
+        title.textContent = note.title.trim() || 'Sem título';
+
+        const preview = document.createElement('div');
+        preview.className = 'note-item-preview';
+        const previewText = note.body.replace(/\s+/g, ' ').trim().slice(0, 60);
+        preview.textContent = previewText || 'Sem conteúdo';
+
+        const date = document.createElement('div');
+        date.className = 'note-item-date';
+        date.textContent = formatDate(note.updatedAt);
+
+        item.append(title, preview, date);
+
+        item.addEventListener('click', () => selectNote(note.id));
+        item.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            selectNote(note.id);
+          }
+        });
+
+        noteList.appendChild(item);
+      }
+
+      noteList.scrollTop = scrollTop;
+    }
+
+    function updateListItem(note) {
+      const item = noteList.querySelector('.note-item[data-id="' + note.id + '"]');
+      if (!item) return;
+      const titleEl = item.querySelector('.note-item-title');
+      const previewEl = item.querySelector('.note-item-preview');
+      if (titleEl) titleEl.textContent = note.title.trim() || 'Sem título';
+      if (previewEl) {
+        const p = note.body.replace(/\s+/g, ' ').trim().slice(0, 60);
+        previewEl.textContent = p || 'Sem conteúdo';
+      }
+    }
+
+    /* =========================================================
+       Render — editor
+       ========================================================= */
+    function renderEditor() {
+      const note = getSelected();
+      const hasNote = !!note;
+
+      editorEmpty.classList.toggle('hidden', hasNote);
+
+      titleInput.disabled = !hasNote;
+      bodyInput.disabled  = !hasNote;
+      deleteBtn.disabled  = !hasNote;
+
+      if (!hasNote) {
+        titleInput.value = '';
+        bodyInput.value  = '';
+        meta.textContent = '';
+        return;
+      }
+
+      titleInput.value = note.title;
+      bodyInput.value  = note.body;
+      meta.textContent = formatDate(note.updatedAt);
+    }
+
+    function render() {
+      renderList();
+      renderEditor();
+    }
+
+    /* =========================================================
+       Ações
+       ========================================================= */
+    function selectNote(id) {
+      if (state.selectedId === id) return;
+      state.selectedId = id;
+      renderList();
+      renderEditor();
+      if (isMobile()) closeSidebar();
+    }
+
+    function createNote() {
+      if (state.query) {
+        state.query = '';
+        searchInput.value = '';
+      }
+
+      const note = {
+        id: uid(),
+        title: '',
+        body: '',
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      };
+      state.notes.unshift(note);
+      selectNote(note.id);
+      markDirty();
+      titleInput.focus();
+    }
+
+    function deleteNote() {
+      const note = getSelected();
+      if (!note) return;
+
+      const label = note.title.trim() || 'Sem título';
+      if (!confirm('Excluir "' + label + '"?')) return;
+
+      state.notes = state.notes.filter((n) => n.id !== note.id);
+
+      const remaining = state.notes.slice().sort((a, b) => b.updatedAt - a.updatedAt);
+      state.selectedId = remaining[0] ? remaining[0].id : null;
+
+      render();
+      markDirty();
+      showToast('Nota excluída');
+    }
+
+    /* =========================================================
+       Exportar / Importar
+       ========================================================= */
+    function exportNotes() {
+      const data = {
+        app: 'notas',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        notes: state.notes
+      };
+
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: 'application/json'
+      });
+      const url = URL.createObjectURL(blob);
+
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'notas-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('Notas exportadas');
+    }
+
+    function importNotes() {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.json,application/json';
+      input.style.display = 'none';
+      document.body.appendChild(input);
+
+      input.addEventListener('change', async () => {
+        const file = input.files && input.files[0];
+        input.remove();
+        if (!file) return;
+
+        try {
+          const text = await file.text();
+          const data = JSON.parse(text);
+
+          if (!data || !Array.isArray(data.notes)) {
+            throw new Error('Formato inválido');
+          }
+
+          const imported = data.notes.map(sanitizeNote);
+
+          if (state.notes.length > 0) {
+            const ok = confirm(
+              'Substituir ' + state.notes.length +
+              ' nota(s) existente(s) por ' + imported.length +
+              ' nota(s) importada(s)?'
+            );
+            if (!ok) return;
+          }
+
+          state.notes = imported;
+          state.selectedId = imported[0] ? imported[0].id : null;
+          state.query = '';
+          searchInput.value = '';
+
+          render();
+          markDirty();
+          showToast(imported.length + ' nota(s) importada(s)');
+        } catch (e) {
+          console.error('[Notas] Import failed:', e);
+          showToast('Arquivo inválido');
+        }
+      });
+
+      input.click();
+    }
+
+    /* =========================================================
+       Tema
+       ========================================================= */
+    function updateThemeIcon() {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+      themeBtn.setAttribute('aria-label',
+        isDark ? 'Ativar tema claro' : 'Ativar tema escuro');
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (isDark) {
+        document.documentElement.removeAttribute('data-theme');
+        try { localStorage.setItem(THEME_KEY, 'light'); } catch (e) {}
+      } else {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        try { localStorage.setItem(THEME_KEY, 'dark'); } catch (e) {}
+      }
+      updateThemeIcon();
+    }
+
+    /* =========================================================
+       Sidebar mobile
+       ========================================================= */
+    function openSidebar() {
+      sidebar.classList.add('open');
+      backdrop.classList.add('show');
+    }
+
+    function closeSidebar() {
+      sidebar.classList.remove('open');
+      backdrop.classList.remove('show');
+    }
+
+    /* =========================================================
+       Eventos
+       ========================================================= */
+    // Menu
+    menuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      menu.classList.toggle('open');
+    });
+
+    menu.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      menu.classList.remove('open');
+      if (action === 'export') exportNotes();
+      else if (action === 'import') importNotes();
+      else if (action === 'theme') toggleTheme();
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!menu.contains(e.target) && !menuBtn.contains(e.target)) {
+        menu.classList.remove('open');
+      }
+    });
+
+    // Tema
+    themeBtn.addEventListener('click', toggleTheme);
+
+    // Nova nota
+    newBtn.addEventListener('click', createNote);
+    emptyNewBtn.addEventListener('click', createNote);
+
+    // Excluir
+    deleteBtn.addEventListener('click', deleteNote);
+
+    // Busca
+    searchInput.addEventListener('input', () => {
+      state.query = searchInput.value.trim().toLowerCase();
+      renderList();
+    });
+
+    // Edição — título
+    titleInput.addEventListener('input', () => {
+      const note = getSelected();
+      if (!note) return;
+      note.title = titleInput.value;
+      note.updatedAt = Date.now();
+      meta.textContent = formatDate(note.updatedAt);
+      updateListItem(note);
+      markDirty();
+    });
+
+    // Edição — corpo
+    bodyInput.addEventListener('input', () => {
+      const note = getSelected();
+      if (!note) return;
+      note.body = bodyInput.value;
+      note.updatedAt = Date.now();
+      meta.textContent = formatDate(note.updatedAt);
+      updateListItem(note);
+      markDirty();
+    });
+
+    // Mobile sidebar
+    sidebarToggle.addEventListener('click', openSidebar);
+    backdrop.addEventListener('click', closeSidebar);
+
+    // Teclado
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        menu.classList.remove('open');
+        closeSidebar();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        exportNotes();
+      }
+    });
+
+    /* =========================================================
+       Inicialização
+       ========================================================= */
+    async function init() {
+      updateThemeIcon();
+
+      try {
+        const cached = await loadFromCache(CACHE_KEY);
+        if (cached && Array.isArray(cached.notes)) {
+          state.notes = cached.notes.map(sanitizeNote);
+          if (cached.selectedId &&
+              state.notes.some((n) => n.id === cached.selectedId)) {
+            state.selectedId = cached.selectedId;
+          } else {
+            const sorted = state.notes.slice().sort((a, b) => b.updatedAt - a.updatedAt);
+            state.selectedId = sorted[0] ? sorted[0].id : null;
+          }
+        }
+      } catch (e) {
+        console.warn('[Notas] init cache error:', e);
+      }
+
+      render();
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>

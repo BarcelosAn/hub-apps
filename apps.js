@@ -34,12 +34,20 @@ window.__APP_MANIFESTS__ = [
     version: '1.0.0',
     category: 'Criatividade',
     themeColor: '#8b5cf6',
-    thumbnail: 'thumbnail.png',
-    icon: 'icon.png',
     tags: ['canvas', 'desenho', 'produtividade', 'diagramas', 'notas', 'organização', 'whiteboard'],
     socials: [
       { platform: 'instagram', value: '@barcelos489452' },
       { platform: 'email', value: 'contato@exemplo.com' }
     ]
-  },
+  },{
+  id: 'notas',
+  name: 'Notas',
+  description: 'Aplicativo de notas simples e rápido, com salvamento automático e exportação.',
+  author: 'Seu Nome',
+  version: '1.0.0',
+  category: 'Utilidades',
+  themeColor: '#f59e0b',
+  tags: ['notas', 'anotações', 'texto', 'produtividade'],
+  socials: []
+}
 ];
