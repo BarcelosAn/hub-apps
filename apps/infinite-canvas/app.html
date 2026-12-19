@@ -487,7 +487,7 @@
     }
     .youtube-iframe { width: 100%; height: 100%; border: none; display: block; pointer-events: none; }
 
-    /* ===== TOOLBARS FLUTUANTES (escuras por natureza) ===== */
+    /* ===== TOOLBARS FLUTUANTES ===== */
     #floating-toolbar, #table-config-toolbar {
       position: fixed; z-index: 100;
       display: flex; align-items: center; gap: 2px;
@@ -535,6 +535,134 @@
       width: 1px; height: 18px;
       background: rgba(255,255,255,0.15); margin: 0 2px;
     }
+
+    /* ===== MODAIS ===== */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 300;
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(2px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px;
+      animation: modalFadeIn 0.15s ease;
+    }
+    .modal-overlay.hidden { display: none; }
+    @keyframes modalFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .modal-content {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      max-width: 560px;
+      width: 100%;
+      max-height: 85vh;
+      overflow: hidden;
+      display: flex; flex-direction: column;
+      animation: modalSlideUp 0.2s ease;
+    }
+    @keyframes modalSlideUp {
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-content.modal-sm { max-width: 440px; }
+
+    .modal-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .modal-title {
+      font-size: 15px; font-weight: 600; color: var(--text);
+      margin: 0;
+    }
+    .modal-close {
+      width: 28px; height: 28px; border-radius: 6px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: none; background: transparent;
+      color: var(--text-muted); cursor: pointer;
+      transition: background 0.12s;
+    }
+    .modal-close:hover { background: var(--surface-hover); color: var(--text); }
+    .modal-close .material-symbols-outlined { font-size: 18px; }
+
+    .modal-body {
+      padding: 18px;
+      overflow-y: auto;
+      flex: 1;
+      min-height: 0;
+    }
+    .modal-body p {
+      margin: 0;
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    .modal-footer {
+      display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .modal-btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 13px; font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-strong);
+      cursor: pointer;
+      transition: all 0.12s;
+      white-space: nowrap;
+    }
+    .modal-btn:hover { background: var(--surface-hover); }
+    .modal-btn:active { background: var(--surface-active); }
+    .modal-btn.primary {
+      background: var(--accent); color: #fff; border-color: var(--accent);
+    }
+    .modal-btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .modal-btn.danger {
+      background: #ef4444; color: #fff; border-color: #ef4444;
+    }
+    .modal-btn.danger:hover { background: #dc2626; border-color: #dc2626; }
+
+    /* ===== TABELA DE ATALHOS ===== */
+    .shortcuts-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .shortcuts-table th, .shortcuts-table td {
+      padding: 9px 10px;
+      text-align: left;
+      font-size: 13px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+    .shortcuts-table th {
+      font-weight: 600;
+      color: var(--text-secondary);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: var(--surface-2);
+    }
+    .shortcuts-table tr:last-child td { border-bottom: none; }
+    .shortcuts-table kbd {
+      display: inline-block;
+      padding: 2px 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.4;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text-strong);
+      box-shadow: 0 1px 0 var(--border);
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body>
@@ -555,13 +683,23 @@
          class="hidden absolute top-full mt-2 left-0 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 p-1 w-56">
       <button id="btn-export"
               class="flex items-center gap-2 w-full px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 dark:active:bg-slate-600 text-left">
-        <span class="material-symbols-outlined text-slate-600 dark:text-slate-300">download</span>
-        <span class="text-sm text-slate-700 dark:text-slate-200">Exportar Canvas</span>
+        <span class="material-symbols-outlined text-slate-600 dark:text-slate-300">save</span>
+        <span class="text-sm text-slate-700 dark:text-slate-200">Salvar (Ctrl+S)</span>
       </button>
       <button id="btn-import"
               class="flex items-center gap-2 w-full px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 dark:active:bg-slate-600 text-left">
         <span class="material-symbols-outlined text-slate-600 dark:text-slate-300">upload</span>
-        <span class="text-sm text-slate-700 dark:text-slate-200">Importar Canvas</span>
+        <span class="text-sm text-slate-700 dark:text-slate-200">Carregar</span>
+      </button>
+      <button id="btn-commands"
+              class="flex items-center gap-2 w-full px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 dark:active:bg-slate-600 text-left">
+        <span class="material-symbols-outlined text-slate-600 dark:text-slate-300">keyboard</span>
+        <span class="text-sm text-slate-700 dark:text-slate-200">Comandos</span>
+      </button>
+      <button id="btn-theme-menu"
+              class="flex items-center gap-2 w-full px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 dark:active:bg-slate-600 text-left">
+        <span class="material-symbols-outlined text-slate-600 dark:text-slate-300" id="theme-menu-icon">dark_mode</span>
+        <span class="text-sm text-slate-700 dark:text-slate-200" id="theme-menu-label">Tema escuro</span>
       </button>
       <div class="my-1 border-t border-slate-100 dark:border-slate-700"></div>
       <button id="btn-clear"
@@ -643,17 +781,63 @@
             title="Resetar zoom e posição">
       <span class="material-symbols-outlined" style="font-size:18px">restart_alt</span>
     </button>
-    <button id="btn-theme"
-            class="flex items-center justify-center w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-200 dark:active:bg-slate-600 text-slate-600 dark:text-slate-300 transition-colors"
-            title="Alternar tema">
-      <span class="material-symbols-outlined" style="font-size:18px">dark_mode</span>
-    </button>
   </div>
 
   <div class="fixed bottom-4 left-1/2 -translate-x-1/2 text-xs text-slate-400 dark:text-slate-500 select-none pointer-events-none z-10 text-center">
     Botão direito: mover &nbsp;•&nbsp; Scroll: zoom &nbsp;•&nbsp; Delete: apagar &nbsp;•&nbsp; Ctrl+S: salvar
     <br />
     Ctrl+C / Ctrl+X / Ctrl+V: copiar, recortar e colar objetos
+  </div>
+
+  <!-- ============================================================
+       MODAL: COMANDOS DE TECLADO
+       ============================================================ -->
+  <div id="shortcuts-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="shortcuts-title" class="modal-title">Comandos de teclado</h2>
+        <button type="button" class="modal-close" id="shortcuts-close" aria-label="Fechar">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <table class="shortcuts-table">
+          <thead>
+            <tr><th>Tecla</th><th>Ação</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><kbd>Ctrl/Cmd + S</kbd></td><td>Salvar canvas (ZIP)</td></tr>
+            <tr><td><kbd>Ctrl/Cmd + C</kbd></td><td>Copiar objeto selecionado</td></tr>
+            <tr><td><kbd>Ctrl/Cmd + X</kbd></td><td>Recortar objeto selecionado</td></tr>
+            <tr><td><kbd>Ctrl/Cmd + V</kbd></td><td>Colar objeto</td></tr>
+            <tr><td><kbd>Delete</kbd> / <kbd>Backspace</kbd></td><td>Apagar seleção</td></tr>
+            <tr><td><kbd>Esc</kbd></td><td>Limpar seleção / fechar modais e menus</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       MODAL: SAIR SEM SALVAR
+       ============================================================ -->
+  <div id="exit-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="exit-title">
+    <div class="modal-content modal-sm">
+      <div class="modal-header">
+        <h2 id="exit-title" class="modal-title">Alterações não salvas</h2>
+        <button type="button" class="modal-close" id="exit-close" aria-label="Fechar">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p>Deseja sair sem salvar? para salvar ctrl + s rapidamente</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="modal-btn" id="exit-cancel">Cancelar</button>
+        <button type="button" class="modal-btn danger" id="exit-discard">Sair sem salvar</button>
+        <button type="button" class="modal-btn primary" id="exit-save">Salvar e sair</button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -691,40 +875,77 @@
     let autoSaveTimeout = null;
     let toastTimeout = null;
 
+    /* Modais */
+    let exitModalCallbacks = null;
+
     const viewport = document.getElementById('viewport');
     const world = document.getElementById('world');
     const zoomLabel = document.getElementById('zoom-label');
     const imageFileInput = document.getElementById('image-file-input');
     const galleryFileInput = document.getElementById('gallery-file-input');
-    const btnTheme = document.getElementById('btn-theme');
 
     try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
 
     /* =====================================================================
        TEMA
        ===================================================================== */
-    function updateThemeIcon() {
-      if (!btnTheme) return;
+    function toggleTheme() {
       const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-      const icon = btnTheme.querySelector('.material-symbols-outlined');
+      if (isDark) {
+        document.documentElement.removeAttribute('data-theme');
+        document.documentElement.classList.remove('dark');
+        try { localStorage.setItem('infinite-canvas-theme', 'light'); } catch (e) {}
+      } else {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        document.documentElement.classList.add('dark');
+        try { localStorage.setItem('infinite-canvas-theme', 'dark'); } catch (e) {}
+      }
+      updateThemeMenu();
+    }
+    function updateThemeMenu() {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      const icon = document.getElementById('theme-menu-icon');
+      const label = document.getElementById('theme-menu-label');
       if (icon) icon.textContent = isDark ? 'light_mode' : 'dark_mode';
-      btnTheme.title = isDark ? 'Mudar para tema claro' : 'Mudar para tema escuro';
+      if (label) label.textContent = isDark ? 'Tema claro' : 'Tema escuro';
     }
-    if (btnTheme) {
-      btnTheme.addEventListener('click', () => {
-        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-        if (isDark) {
-          document.documentElement.removeAttribute('data-theme');
-          document.documentElement.classList.remove('dark');
-          try { localStorage.setItem('infinite-canvas-theme', 'light'); } catch (e) {}
-        } else {
-          document.documentElement.setAttribute('data-theme', 'dark');
-          document.documentElement.classList.add('dark');
-          try { localStorage.setItem('infinite-canvas-theme', 'dark'); } catch (e) {}
-        }
-        updateThemeIcon();
-      });
+
+    /* =====================================================================
+       MODAIS — helpers
+       ===================================================================== */
+    function isAnyModalOpen() {
+      return !document.getElementById('shortcuts-modal').classList.contains('hidden')
+          || !document.getElementById('exit-modal').classList.contains('hidden');
     }
+    function openShortcutsModal() {
+      document.getElementById('shortcuts-modal').classList.remove('hidden');
+    }
+    function closeShortcutsModal() {
+      document.getElementById('shortcuts-modal').classList.add('hidden');
+    }
+    function showExitModal(callbacks) {
+      exitModalCallbacks = callbacks || {};
+      document.getElementById('exit-modal').classList.remove('hidden');
+    }
+    function closeExitModal(action) {
+      document.getElementById('exit-modal').classList.add('hidden');
+      const cb = exitModalCallbacks;
+      exitModalCallbacks = null;
+      if (action === 'discard' && cb && cb.onDiscard) cb.onDiscard();
+      else if (action === 'save' && cb && cb.onSaveAndExit) cb.onSaveAndExit();
+      /* 'cancel' ou fechamento: nada acontece */
+    }
+    document.getElementById('shortcuts-close').addEventListener('click', closeShortcutsModal);
+    document.getElementById('shortcuts-modal').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeShortcutsModal();
+    });
+    document.getElementById('exit-close').addEventListener('click', () => closeExitModal('cancel'));
+    document.getElementById('exit-cancel').addEventListener('click', () => closeExitModal('cancel'));
+    document.getElementById('exit-discard').addEventListener('click', () => closeExitModal('discard'));
+    document.getElementById('exit-save').addEventListener('click', () => closeExitModal('save'));
+    document.getElementById('exit-modal').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeExitModal('cancel');
+    });
 
     /* =====================================================================
        TOAST
@@ -2338,7 +2559,16 @@
       const inEditable = ae && (ae.isContentEditable || ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
       const mod = e.ctrlKey || e.metaKey;
 
-      /* Ctrl/Cmd+S — salvar canvas (ZIP) sem abrir o diálogo do navegador */
+      /* Esc — fecha modais primeiro */
+      if (e.key === 'Escape') {
+        if (!document.getElementById('shortcuts-modal').classList.contains('hidden')) { closeShortcutsModal(); e.preventDefault(); return; }
+        if (!document.getElementById('exit-modal').classList.contains('hidden')) { closeExitModal('cancel'); e.preventDefault(); return; }
+      }
+
+      /* Se algum modal estiver aberto, bloqueia demais atalhos */
+      if (isAnyModalOpen()) return;
+
+      /* Ctrl/Cmd+S — quick save (global, funciona mesmo em campos editáveis) */
       if (mod && (e.key === 's' || e.key === 'S')) {
         e.preventDefault();
         exportCanvas();
@@ -2534,7 +2764,7 @@
       hideTableConfigToolbar();
     }
 
-    /* ===== EXPORTAR / SALVAR (função reutilizada pelo Ctrl+S) ===== */
+    /* ===== SALVAR (exportCanvas) ===== */
     async function exportCanvas() {
       if (isExporting) return;
       isExporting = true;
@@ -2561,7 +2791,7 @@
         const cacheData = await buildCacheData();
         await saveToCache(CACHE_KEY, cacheData);
         markClean();
-        showToast('Canvas salvo');
+        showToast('Salvo com sucesso');
       } catch (err) {
         alert('Erro ao salvar: ' + err.message);
       } finally {
@@ -2574,7 +2804,7 @@
       exportCanvas();
     });
 
-    /* ===== IMPORTAR ===== */
+    /* ===== CARREGAR ===== */
     document.getElementById('btn-import').addEventListener('click', () => {
       closeMenus();
       fileInput.value = '';
@@ -2666,9 +2896,7 @@
     }
 
     /* ===== LIMPAR ===== */
-    document.getElementById('btn-clear').addEventListener('click', async () => {
-      closeMenus();
-      if (!confirm('Tem certeza que deseja limpar o canvas? Todos os objetos serão apagados.')) return;
+    async function doClearCanvas() {
       cleanupRuntimeUrls();
       state.images.clear();
       state.objects = [];
@@ -2683,6 +2911,33 @@
       try { applyCamera(); renderObjects(); } finally { isRestoring = false; }
       await deleteFromCache(CACHE_KEY);
       markClean();
+    }
+
+    document.getElementById('btn-clear').addEventListener('click', async () => {
+      closeMenus();
+      if (isExporting) return;
+      if (isDirty) {
+        /* Aviso de saída sem salvar — mensagem padronizada da Seção 8.6 */
+        showExitModal({
+          onDiscard: async () => { await doClearCanvas(); },
+          onSaveAndExit: async () => { await exportCanvas(); await doClearCanvas(); }
+        });
+      } else {
+        if (!confirm('Tem certeza que deseja limpar o canvas? Todos os objetos serão apagados.')) return;
+        await doClearCanvas();
+      }
+    });
+
+    /* ===== COMANDOS ===== */
+    document.getElementById('btn-commands').addEventListener('click', () => {
+      closeMenus();
+      openShortcutsModal();
+    });
+
+    /* ===== TEMA ===== */
+    document.getElementById('btn-theme-menu').addEventListener('click', () => {
+      closeMenus();
+      toggleTheme();
     });
 
     /* =====================================================================
@@ -2709,7 +2964,7 @@
     }
 
     /* =====================================================================
-       AVISO AO SAIR
+       AVISO AO SAIR (beforeunload)
        ===================================================================== */
     window.addEventListener('beforeunload', (e) => {
       if (isDirty) { e.preventDefault(); e.returnValue = ''; return ''; }
@@ -2721,7 +2976,7 @@
     (async () => {
       floatingToolbar = createFloatingToolbar();
       tableConfigToolbar = createTableConfigToolbar();
-      updateThemeIcon();
+      updateThemeMenu();
 
       document.addEventListener('selectionchange', () => {
         clearTimeout(updateFloatingToolbar._t);

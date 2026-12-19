@@ -10,7 +10,7 @@
   <link rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
 
-  <!-- Anti-flash: aplica tema antes do primeiro paint -->
+  <!-- Anti-flash -->
   <script>
     (function () {
       try {
@@ -59,7 +59,6 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
     html, body { height: 100%; }
 
     body {
@@ -70,8 +69,10 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    body, .sidebar, .editor, .menu, .editor-empty, .note-item, .icon-btn,
-    .title-input, .body-input, .search, .search input, .btn-primary, .toast {
+    body, .sidebar, .editor, .menu, .note-item, .icon-btn,
+    .title-input, .body-input, .search, .search input,
+    .btn-primary, .btn-secondary, .btn-danger,
+    .toast, .modal, .modal-backdrop {
       transition: background-color 0.2s ease, color 0.2s ease,
                   border-color 0.2s ease, opacity 0.2s ease;
     }
@@ -85,11 +86,7 @@
     }
 
     /* ---------- Layout ---------- */
-    .app {
-      display: flex;
-      height: 100vh;
-      height: 100dvh;
-    }
+    .app { display: flex; height: 100vh; height: 100dvh; }
 
     .sidebar {
       width: 280px;
@@ -106,7 +103,7 @@
       display: flex;
       align-items: center;
       gap: 4px;
-      padding: 10px 10px;
+      padding: 10px;
       border-bottom: 1px solid var(--border);
     }
 
@@ -116,14 +113,10 @@
       gap: 6px;
       font-weight: 600;
       font-size: 15px;
-      color: var(--text);
       padding-left: 2px;
       white-space: nowrap;
     }
-    .brand .material-symbols-outlined {
-      color: var(--accent);
-      font-size: 22px;
-    }
+    .brand .material-symbols-outlined { color: var(--accent); font-size: 22px; }
 
     .spacer { flex: 1; }
 
@@ -159,19 +152,11 @@
       border-radius: 10px;
     }
     .search:focus-within { border-color: var(--accent); }
-    .search .material-symbols-outlined {
-      font-size: 20px;
-      color: var(--text-muted);
-    }
+    .search .material-symbols-outlined { font-size: 20px; color: var(--text-muted); }
     .search input {
-      flex: 1;
-      min-width: 0;
-      border: none;
-      background: transparent;
-      outline: none;
-      color: var(--text);
-      font-size: 14px;
-      font-family: inherit;
+      flex: 1; min-width: 0;
+      border: none; background: transparent; outline: none;
+      color: var(--text); font-size: 14px; font-family: inherit;
     }
     .search input::placeholder { color: var(--text-muted); }
 
@@ -189,37 +174,22 @@
       border: 1px solid transparent;
       cursor: pointer;
       margin-bottom: 4px;
-      background: transparent;
     }
     .note-item:hover { background: var(--surface-2); }
     .note-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-    .note-item.active {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-    }
+    .note-item.active { background: var(--accent-soft); border-color: var(--accent); }
 
     .note-item-title {
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--text);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      font-size: 14px; font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       margin-bottom: 2px;
     }
     .note-item-preview {
-      font-size: 12.5px;
-      color: var(--text-muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      font-size: 12.5px; color: var(--text-muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       margin-bottom: 4px;
     }
-    .note-item-date {
-      font-size: 11px;
-      color: var(--text-muted);
-      opacity: 0.85;
-    }
+    .note-item-date { font-size: 11px; color: var(--text-muted); opacity: 0.85; }
 
     .note-empty {
       padding: 32px 16px;
@@ -230,10 +200,8 @@
 
     /* ---------- Editor ---------- */
     .editor {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
+      flex: 1; min-width: 0;
+      display: flex; flex-direction: column;
       position: relative;
       background: var(--background);
     }
@@ -248,14 +216,10 @@
     }
 
     .title-input {
-      flex: 1;
-      min-width: 0;
-      border: none;
-      background: transparent;
-      outline: none;
+      flex: 1; min-width: 0;
+      border: none; background: transparent; outline: none;
       color: var(--text);
-      font-size: 20px;
-      font-weight: 600;
+      font-size: 20px; font-weight: 600;
       font-family: inherit;
       padding: 6px 0;
     }
@@ -277,16 +241,10 @@
     }
 
     .body-input {
-      flex: 1;
-      width: 100%;
-      min-height: 0;
-      border: none;
-      background: transparent;
-      outline: none;
-      resize: none;
+      flex: 1; width: 100%; min-height: 0;
+      border: none; background: transparent; outline: none; resize: none;
       color: var(--text);
-      font-size: 15px;
-      line-height: 1.65;
+      font-size: 15px; line-height: 1.65;
       font-family: inherit;
       overflow-y: auto;
     }
@@ -295,13 +253,10 @@
 
     /* ---------- Empty editor ---------- */
     .editor-empty {
-      position: absolute;
-      inset: 0;
+      position: absolute; inset: 0;
       background: var(--background);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
       gap: 14px;
       color: var(--text-muted);
       z-index: 5;
@@ -309,25 +264,16 @@
       padding: 24px;
     }
     .editor-empty.hidden { display: none; }
-    .editor-empty > .material-symbols-outlined {
-      font-size: 56px;
-      opacity: 0.45;
-    }
+    .editor-empty > .material-symbols-outlined { font-size: 56px; opacity: 0.45; }
     .editor-empty p { font-size: 14px; }
 
     /* ---------- Buttons ---------- */
     .btn-primary {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+      display: inline-flex; align-items: center; gap: 6px;
       padding: 9px 16px;
-      border: none;
-      border-radius: 10px;
-      background: var(--accent);
-      color: var(--accent-fg);
-      font-size: 14px;
-      font-weight: 600;
-      font-family: inherit;
+      border: none; border-radius: 10px;
+      background: var(--accent); color: var(--accent-fg);
+      font-size: 14px; font-weight: 600; font-family: inherit;
       cursor: pointer;
     }
     .btn-primary:hover { background: var(--accent-hover); }
@@ -335,12 +281,34 @@
     .btn-primary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .btn-primary .material-symbols-outlined { font-size: 18px; }
 
+    .btn-secondary {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 9px 16px;
+      border: 1px solid var(--border); border-radius: 10px;
+      background: var(--surface); color: var(--text);
+      font-size: 14px; font-weight: 500; font-family: inherit;
+      cursor: pointer;
+    }
+    .btn-secondary:hover { background: var(--surface-2); }
+    .btn-secondary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .btn-danger {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 9px 16px;
+      border: none; border-radius: 10px;
+      background: var(--danger); color: #fff;
+      font-size: 14px; font-weight: 600; font-family: inherit;
+      cursor: pointer;
+    }
+    .btn-danger:hover { opacity: 0.9; }
+    .btn-danger:focus-visible { outline: 2px solid var(--danger); outline-offset: 2px; }
+
     /* ---------- Menu ---------- */
     .menu {
       position: absolute;
       top: calc(100% + 6px);
       left: 10px;
-      min-width: 210px;
+      min-width: 220px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -366,14 +334,94 @@
       text-align: left;
     }
     .menu button:hover { background: var(--surface-2); }
-    .menu .material-symbols-outlined {
-      font-size: 20px;
+    .menu .material-symbols-outlined { font-size: 20px; color: var(--text-muted); }
+    .menu button.danger { color: var(--danger); }
+    .menu button.danger .material-symbols-outlined { color: var(--danger); }
+    .menu button.danger:hover { background: var(--danger-soft); }
+    .menu .shortcut {
+      margin-left: auto;
+      font-size: 11px;
       color: var(--text-muted);
+      padding: 2px 6px;
+      background: var(--surface-2);
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
     .menu .divider {
       height: 1px;
       background: var(--border);
       margin: 4px 6px;
+    }
+
+    /* ---------- Modal ---------- */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 300;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .modal-backdrop.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: var(--shadow);
+      transform: scale(0.95);
+      transition: transform 0.2s ease;
+    }
+    .modal-backdrop.show .modal { transform: scale(1); }
+    .modal h2 {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+    .modal p {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    .shortcuts {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .shortcuts td {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+      color: var(--text);
+    }
+    .shortcuts tr:last-child td { border-bottom: none; }
+    .shortcuts td:last-child { text-align: right; color: var(--text-muted); }
+    kbd {
+      display: inline-block;
+      padding: 2px 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--text);
     }
 
     /* ---------- Toast ---------- */
@@ -390,27 +438,24 @@
       font-weight: 500;
       opacity: 0;
       pointer-events: none;
-      z-index: 200;
+      z-index: 250;
       box-shadow: var(--shadow);
       transition: opacity 0.2s ease, transform 0.2s ease;
       max-width: calc(100vw - 32px);
       text-align: center;
     }
-    .toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     /* ---------- Backdrop (mobile) ---------- */
     .backdrop {
-      position: fixed;
-      inset: 0;
+      position: fixed; inset: 0;
       background: rgba(0, 0, 0, 0.45);
       z-index: 55;
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.25s ease;
     }
+    .backdrop.show { opacity: 1; pointer-events: auto; }
 
     .mobile-only { display: none; }
 
@@ -420,9 +465,7 @@
 
       .sidebar {
         position: fixed;
-        top: 0;
-        bottom: 0;
-        left: 0;
+        top: 0; bottom: 0; left: 0;
         z-index: 60;
         transform: translateX(-100%);
         transition: transform 0.25s ease;
@@ -430,14 +473,12 @@
       }
       .sidebar.open { transform: translateX(0); }
 
-      .backdrop.show {
-        opacity: 1;
-        pointer-events: auto;
-      }
-
       .editor-header { padding: 10px 14px; }
       .editor-body { padding: 14px 16px; }
       .title-input { font-size: 18px; }
+
+      .modal-actions { flex-direction: column-reverse; }
+      .modal-actions button { width: 100%; justify-content: center; }
     }
   </style>
 </head>
@@ -466,18 +507,27 @@
         </button>
 
         <div class="menu" id="menu" role="menu">
-          <button data-action="export" role="menuitem">
-            <span class="material-symbols-outlined">download</span>
-            Exportar
+          <button data-action="save" role="menuitem">
+            <span class="material-symbols-outlined">save</span>
+            <span>Salvar</span>
+            <span class="shortcut">Ctrl+S</span>
           </button>
-          <button data-action="import" role="menuitem">
+          <button data-action="load" role="menuitem">
             <span class="material-symbols-outlined">upload</span>
-            Importar
+            <span>Carregar</span>
           </button>
-          <div class="divider"></div>
+          <button data-action="commands" role="menuitem">
+            <span class="material-symbols-outlined">keyboard</span>
+            <span>Comandos</span>
+          </button>
           <button data-action="theme" role="menuitem">
             <span class="material-symbols-outlined">contrast</span>
-            Alternar tema
+            <span>Alternar tema</span>
+          </button>
+          <div class="divider"></div>
+          <button data-action="exit" class="danger" role="menuitem">
+            <span class="material-symbols-outlined">logout</span>
+            <span>Sair</span>
           </button>
         </div>
       </div>
@@ -526,6 +576,38 @@
     </main>
   </div>
 
+  <!-- Modal: Sair sem salvar -->
+  <div class="modal-backdrop" id="exitModal" role="dialog" aria-modal="true"
+       aria-labelledby="exitModalTitle">
+    <div class="modal">
+      <h2 id="exitModalTitle">Deseja sair sem salvar?</h2>
+      <p>para salvar ctrl + s rapidamente</p>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="exitCancelBtn">Cancelar</button>
+        <button class="btn-danger" id="exitDiscardBtn">Sair sem salvar</button>
+        <button class="btn-primary" id="exitSaveBtn">Salvar e sair</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Comandos -->
+  <div class="modal-backdrop" id="commandsModal" role="dialog" aria-modal="true"
+       aria-labelledby="commandsModalTitle">
+    <div class="modal">
+      <h2 id="commandsModalTitle">Comandos</h2>
+      <table class="shortcuts">
+        <tr>
+          <td><kbd>Ctrl/Cmd+S</kbd></td>
+          <td>Salvar</td>
+        </tr>
+        <tr>
+          <td><kbd>Esc</kbd></td>
+          <td>Fechar menu / modal / sidebar</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
@@ -539,16 +621,19 @@
     const DB_VERSION = 1;
     const STORE_NAME = 'state';
     const CACHE_KEY = 'notas-state';
-    const THEME_KEY = 'theme'; // compartilhado com o Hub (mesma origem file://)
+    const THEME_KEY = 'theme';
 
     /* =========================================================
        Estado
        ========================================================= */
     const state = {
-      notes: [],        // { id, title, body, createdAt, updatedAt }
+      notes: [],
       selectedId: null,
       query: ''
     };
+
+    /** True quando há alterações desde o último save explícito. */
+    let dirty = false;
 
     /* =========================================================
        Refs de DOM
@@ -573,6 +658,12 @@
     const editorEmpty   = $('editorEmpty');
     const emptyNewBtn   = $('emptyNewBtn');
 
+    const exitModal       = $('exitModal');
+    const exitCancelBtn   = $('exitCancelBtn');
+    const exitDiscardBtn  = $('exitDiscardBtn');
+    const exitSaveBtn     = $('exitSaveBtn');
+
+    const commandsModal = $('commandsModal');
     const toastEl       = $('toast');
 
     /* =========================================================
@@ -626,6 +717,30 @@
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => toastEl.classList.remove('show'), duration);
     }
+
+    /* =========================================================
+       Modais
+       ========================================================= */
+    function openModal(el) {
+      el.classList.add('show');
+    }
+
+    function closeModal(el) {
+      el.classList.remove('show');
+    }
+
+    function closeAllModals() {
+      document.querySelectorAll('.modal-backdrop.show').forEach((el) => {
+        el.classList.remove('show');
+      });
+    }
+
+    // Backdrop click fecha modal
+    [exitModal, commandsModal].forEach((modal) => {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal(modal);
+      });
+    });
 
     /* =========================================================
        IndexedDB — cache de sessão (best effort)
@@ -683,20 +798,41 @@
     }
 
     /* =========================================================
-       Dirty tracking + auto-save
+       Dirty tracking + auto-save em cache
        ========================================================= */
     let saveTimer = null;
 
-    function markDirty() {
+    function scheduleCacheSave() {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(async () => {
         await saveToCache(CACHE_KEY, {
           notes: state.notes,
           selectedId: state.selectedId
         });
-        renderList(); // reordena por updatedAt
+        renderList();
       }, 800);
     }
+
+    function markDirty() {
+      dirty = true;
+      updateMeta();
+      scheduleCacheSave();
+    }
+
+    function markClean() {
+      dirty = false;
+      updateMeta();
+    }
+
+    /* =========================================================
+       beforeunload — rede de segurança
+       ========================================================= */
+    window.addEventListener('beforeunload', (e) => {
+      if (dirty) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
 
     /* =========================================================
        Render — lista
@@ -777,6 +913,16 @@
     /* =========================================================
        Render — editor
        ========================================================= */
+    function updateMeta() {
+      const note = getSelected();
+      if (!note) {
+        meta.textContent = '';
+        return;
+      }
+      const dateStr = formatDate(note.updatedAt);
+      meta.textContent = dirty ? '● ' + dateStr : dateStr;
+    }
+
     function renderEditor() {
       const note = getSelected();
       const hasNote = !!note;
@@ -796,7 +942,7 @@
 
       titleInput.value = note.title;
       bodyInput.value  = note.body;
-      meta.textContent = formatDate(note.updatedAt);
+      updateMeta();
     }
 
     function render() {
@@ -852,9 +998,9 @@
     }
 
     /* =========================================================
-       Exportar / Importar
+       Salvar / Carregar
        ========================================================= */
-    function exportNotes() {
+    function downloadExport() {
       const data = {
         app: 'notas',
         version: 1,
@@ -875,19 +1021,39 @@
       a.remove();
 
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast('Notas exportadas');
     }
 
-    function importNotes() {
+    /**
+     * Save explícito: exporta arquivo + salva cache + marca clean + toast.
+     * Usado pelo menu "Salvar" e pelo atalho Ctrl/Cmd+S.
+     */
+    function saveNow(showFeedback) {
+      if (showFeedback === undefined) showFeedback = true;
+
+      downloadExport();
+      saveToCache(CACHE_KEY, {
+        notes: state.notes,
+        selectedId: state.selectedId
+      });
+      markClean();
+
+      if (showFeedback) showToast('Salvo com sucesso');
+    }
+
+    function importFromFile() {
       const input = document.createElement('input');
       input.type = 'file';
       input.accept = '.json,application/json';
       input.style.display = 'none';
       document.body.appendChild(input);
 
+      const cleanup = () => {
+        if (input.parentNode) input.parentNode.removeChild(input);
+      };
+
       input.addEventListener('change', async () => {
         const file = input.files && input.files[0];
-        input.remove();
+        cleanup();
         if (!file) return;
 
         try {
@@ -915,7 +1081,13 @@
           searchInput.value = '';
 
           render();
-          markDirty();
+          // Import é um estado "salvo" — não precisa avisar na saída
+          saveToCache(CACHE_KEY, {
+            notes: state.notes,
+            selectedId: state.selectedId
+          });
+          markClean();
+
           showToast(imported.length + ' nota(s) importada(s)');
         } catch (e) {
           console.error('[Notas] Import failed:', e);
@@ -923,7 +1095,39 @@
         }
       });
 
+      input.addEventListener('cancel', cleanup);
       input.click();
+    }
+
+    /* =========================================================
+       Sair (com proteção contra perda)
+       ========================================================= */
+    function attemptClose(fallbackMessage) {
+      try { window.close(); } catch (e) {}
+      // Se o navegador bloqueou o close, o toast fica como aviso.
+      setTimeout(() => {
+        showToast(fallbackMessage || 'Feche a aba para sair');
+      }, 200);
+    }
+
+    function handleExit() {
+      if (!dirty) {
+        attemptClose();
+        return;
+      }
+      openModal(exitModal);
+    }
+
+    function exitWithoutSaving() {
+      markClean();
+      closeModal(exitModal);
+      attemptClose();
+    }
+
+    function saveAndExit() {
+      saveNow(false);
+      closeModal(exitModal);
+      attemptClose('Salvo. Feche a aba para sair');
     }
 
     /* =========================================================
@@ -975,9 +1179,12 @@
       if (!btn) return;
       const action = btn.dataset.action;
       menu.classList.remove('open');
-      if (action === 'export') exportNotes();
-      else if (action === 'import') importNotes();
-      else if (action === 'theme') toggleTheme();
+
+      if (action === 'save')          saveNow();
+      else if (action === 'load')     importFromFile();
+      else if (action === 'commands') openModal(commandsModal);
+      else if (action === 'theme')    toggleTheme();
+      else if (action === 'exit')     handleExit();
     });
 
     document.addEventListener('click', (e) => {
@@ -1008,7 +1215,6 @@
       if (!note) return;
       note.title = titleInput.value;
       note.updatedAt = Date.now();
-      meta.textContent = formatDate(note.updatedAt);
       updateListItem(note);
       markDirty();
     });
@@ -1019,7 +1225,6 @@
       if (!note) return;
       note.body = bodyInput.value;
       note.updatedAt = Date.now();
-      meta.textContent = formatDate(note.updatedAt);
       updateListItem(note);
       markDirty();
     });
@@ -1028,15 +1233,25 @@
     sidebarToggle.addEventListener('click', openSidebar);
     backdrop.addEventListener('click', closeSidebar);
 
+    // Exit modal
+    exitCancelBtn.addEventListener('click', () => closeModal(exitModal));
+    exitDiscardBtn.addEventListener('click', exitWithoutSaving);
+    exitSaveBtn.addEventListener('click', saveAndExit);
+
     // Teclado
     document.addEventListener('keydown', (e) => {
+      // Esc — fecha menus, modais e sidebar
       if (e.key === 'Escape') {
         menu.classList.remove('open');
+        closeAllModals();
         closeSidebar();
+        return;
       }
+
+      // Ctrl/Cmd+S — quick save (global, mesmo em inputs)
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        exportNotes();
+        saveNow();
       }
     });
 
@@ -1062,6 +1277,8 @@
         console.warn('[Notas] init cache error:', e);
       }
 
+      // Cache restaurado = estado limpo (nada editado nesta sessão)
+      dirty = false;
       render();
     }
 

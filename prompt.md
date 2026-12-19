@@ -254,9 +254,30 @@ Os apps são executados **abrindo o `app.html` diretamente no navegador** (proto
 - Alternativamente, `.json` único quando não houver assets binários grandes.
 - O app deve ser capaz de **importar o próprio formato que exporta**.
 
+**6) Aviso de saída sem salvar:**
+
+Quando houver alterações não salvas (`dirty`), ao tentar sair da página:
+
+- **`beforeunload`** — registrar handler que dispara o diálogo nativo do navegador quando o estado estiver sujo. (O texto do diálogo nativo não pode ser customizado por segurança.)
+- **Modal in-app** — sempre que houver uma ação de fechamento/descarte dentro do app (ex.: botão "Fechar", "Limpar", "Novo"), exibir confirmação com a mensagem exata:
+
+  > **"Deseja sair sem salvar? para salvar ctrl + s rapidamente"**
+
+  Botões: **"Sair sem salvar"** (destrutivo) e **"Salvar e sair"** (primário).
+- Remover o handler de `beforeunload` (ou marcar `clean`) após salvar com sucesso, para não disparar o aviso em saídas legítimas.
+
+**7) Salvamento rápido via teclado:**
+
+- Atalho global **`Ctrl+S` / `Cmd+S`** executa o mesmo fluxo de "Salvar" sem abrir diálogo:
+  - Dispara download do arquivo `.zip`/`.json` **ou** atualiza o cache IndexedDB (o que fizer sentido para o app; o ideal é ambos).
+  - Chama `event.preventDefault()` para impedir o diálogo nativo "Salvar página" do navegador.
+  - Feedback via toast ("Salvo com sucesso").
+- O atalho aparece listado no menu **"Comandos"** (ver Seção 11).
+- Ignorar o atalho quando o foco estiver em `input`, `textarea` ou `contenteditable` **apenas se** o app já usa `Ctrl+S` para outra finalidade nesse contexto (ex.: salvar campo inline). Caso contrário, o quick save global prevalece.
+
 ### Resumo
 
-> **O trabalho do usuário precisa sobreviver a fechar o navegador.** Como `file://` não garante persistência, todo app é obrigado a oferecer **Salvar e Carregar** explícitos.
+> **O trabalho do usuário precisa sobreviver a fechar o navegador.** Como `file://` não garante persistência, todo app é obrigado a oferecer **Salvar e Carregar** explícitos, além de **quick save (`Ctrl+S`)** e **aviso ao sair sem salvar**.
 
 ---
 
@@ -296,6 +317,8 @@ Todo aplicativo deve obedecer:
 - Código organizado, legível e de fácil manutenção.
 - Sem recursos que exijam backend, a menos que a ferramenta solicite explicitamente.
 - **Oferecer Salvar e Carregar** (Seção 8).
+- **Oferecer quick save (`Ctrl/Cmd+S`) e aviso ao sair sem salvar** (Seção 8).
+- **Oferecer o menu "Comandos"** listando os atalhos do app, sempre que houver pelo menos um atalho implementado (Seção 11).
 
 ---
 
@@ -320,6 +343,8 @@ Estes padrões servem de referência para novos apps, adaptando-se ao contexto d
 
 - **Salvar** → gera `.zip` (JSON + assets) ou `.json`; download via `<a download>`.
 - **Carregar** → `<input type="file">` aceita `.zip`/`.json`; parse e reconstrução do estado.
+- **Quick save** → `Ctrl/Cmd+S` dispara o fluxo de salvar sem diálogo (Seção 8, item 7).
+- **Aviso de saída sem salvar** → `beforeunload` + modal in-app com a mensagem padrão (Seção 8, item 6).
 - **Cache de sessão** → IndexedDB com:
   - `DB_NAME`, `DB_VERSION`, `STORE_NAME` constantes no topo.
   - `saveToCache(key, value)` / `loadFromCache(key)` / `deleteFromCache(key)` promisificados.
@@ -335,15 +360,39 @@ Estes padrões servem de referência para novos apps, adaptando-se ao contexto d
 ### Navegação
 
 - Botão de menu (canto superior esquerdo) que abre menu suspenso.
-- Fechar menu ao clicar fora.
-- Agrupar ações destrutivas (ex.: "Limpar") em seção separada com cor de alerta.
+- Fechar menu ao clicar fora (`Esc` também fecha).
+- Estrutura recomendada do menu, em ordem:
+  1. **Salvar** (`Ctrl+S`)
+  2. **Carregar**
+  3. **Comandos** — abre modal com a lista de atalhos do app (ver abaixo)
+  4. **Tema** (claro/escuro)
+  5. *(seção separada, com cor de alerta)* **Limpar** / ações destrutivas
+- Agrupar ações destrutivas em seção separada com cor de alerta.
+
+### Menu "Comandos" (atalhos do app)
+
+- Opção visível no menu: **"Comandos"** ou **"Atalhos de teclado"**.
+- Abre um **modal** (ou painel lateral) listando todos os atalhos de teclado suportados **por aquele app** — a lista é específica de cada ferramenta, montada a partir dos atalhos realmente implementados.
+- Formato: lista/tabela de duas colunas — `Tecla` → `Ação`. Ex.:
+
+  | Tecla | Ação |
+  |---|---|
+  | `Ctrl/Cmd+S` | Salvar |
+  | `Ctrl/Cmd+C` | Copiar |
+  | `Ctrl/Cmd+V` | Colar |
+  | `Delete` | Apagar seleção |
+  | `Esc` | Limpar seleção / fechar |
+
+- Fechar com `Esc` ou clique fora.
+- **Obrigatório** em todo app que possua pelo menos um atalho de teclado. Se o app não tiver atalhos, a opção "Comandos" pode ser omitida do menu.
 
 ### Atalhos de teclado
 
+- `Ctrl/Cmd+S` — **salvar imediatamente** (quick save). Deve chamar `preventDefault()` para não abrir o diálogo "Salvar página" do navegador. Ver Seção 8, item 7.
 - `Ctrl/Cmd+C`, `Ctrl/Cmd+X`, `Ctrl/Cmd+V` — copiar, recortar, colar (contexto-dependente).
 - `Delete` / `Backspace` — apagar seleção (quando não em campo editável).
-- `Esc` — limpar seleção / fechar toolbar flutuante.
-- Ignorar atalhos quando o foco estiver em `input`, `textarea` ou `contenteditable`.
+- `Esc` — limpar seleção / fechar toolbar flutuante / fechar modais e menus.
+- Ignorar atalhos quando o foco estiver em `input`, `textarea` ou `contenteditable` (exceto `Ctrl/Cmd+S`, que é global — ver regra na Seção 8).
 
 ### Toolbar flutuante contextual
 
@@ -383,6 +432,8 @@ Prioridades:
 - Feedback visual para ações (toasts, estados ativos, loading).
 - Tratamento adequado de erros (mensagens claras, sem quebrar o app).
 - Persistência via **Salvar/Carregar** (Seção 8) e, opcionalmente, cache de sessão.
+- **Proteção contra perda de trabalho:** aviso ao sair com alterações não salvas ("Deseja sair sem salvar? para salvar ctrl + s rapidamente") e quick save via `Ctrl+S` (Seção 8).
+- **Descoberta de comandos:** menu "Comandos" visível sempre que o app tiver atalhos de teclado (Seção 11).
 
 **Não adicionar funcionalidades desnecessárias** que comprometam a simplicidade da interface.
 
@@ -397,12 +448,14 @@ Fluxo ao criar um novo aplicativo:
 3. **Criar a estrutura de interface** seguindo a identidade visual do Hub e do Infinite Canvas (Seção 6).
 4. **Desenvolver** todo o app em um único `app.html` (Seção 10).
 5. **Implementar Salvar e Carregar** (Seção 8) e, se possível, cache de sessão em IndexedDB com debounce.
+5a. **Implementar quick save (`Ctrl/Cmd+S`) e aviso de saída sem salvar** (`beforeunload` + modal in-app com a mensagem padrão) — Seção 8, itens 6 e 7.
+5b. **Implementar o menu "Comandos"** listando os atalhos do app — Seção 11.
 6. **Garantir suporte aos temas** claro e escuro (Seção 7).
 7. **Verificar a responsividade** em desktop, tablet e mobile.
 8. **Garantir funcionamento** independente do Hub e via `file://` (Seção 9).
 9. **Registrar o app** em `apps.js` (Seção 4) — único arquivo editado além da própria pasta.
 10. **Fornecer `thumbnail.png` e `icon.png`** na pasta do app (Seção 5).
-11. **Testar** abrindo o `app.html` diretamente no navegador (sem servidor) e validar que Salvar/Carregar funcionam.
+11. **Testar** abrindo o `app.html` diretamente no navegador (sem servidor) e validar que Salvar/Carregar, quick save e aviso de saída funcionam.
 
 ---
 
@@ -419,8 +472,9 @@ Cada ferramenta tem personalidade própria, determinada principalmente por sua f
 - Modularidade.
 - Independência entre os aplicativos.
 - Persistência confiável dos dados do usuário (Salvar/Carregar).
+- **Proteção do trabalho do usuário:** quick save (`Ctrl+S`) + aviso ao sair sem salvar.
+- **Transparência de comandos:** todo atalho implementado deve ser descobrível pelo menu "Comandos".
 - Funcionamento sem instalação, em qualquer PC, via `file://`.
-
 
 ---
 
@@ -432,15 +486,15 @@ Cada ferramenta tem personalidade própria, determinada principalmente por sua f
 | **4. `apps.js`** | Substitui `manifest.json` por app; fonte única em `file://` |
 | **5. Assets padronizados** | `thumbnail.png` e `icon.png` removidos do registro; convenção do Hub |
 | **7. Tema** | `data-theme` + `prefers-color-scheme` + script anti-flash |
-| **8. Persistência `file://`** | Salvar/Carregar obrigatórios; cache IndexedDB opcional |
+| **8. Persistência `file://`** | Salvar/Carregar obrigatórios; cache IndexedDB opcional; **aviso de saída sem salvar (`beforeunload` + modal in-app) e quick save via `Ctrl/Cmd+S`** |
 | **9. Independência** | + itens "funcionar em `file://`" e "oferecer Salvar/Carregar" |
 | **10. Bibliotecas CDN** | Lista explícita do que é aceito + versão fixa na URL |
-| **11. Padrões técnicos** | Extraídos do `app.html` do Infinite Canvas |
-| **13. Fluxo novo app** | + passo de Salvar/Carregar + `apps.js` + assets + teste em `file://` |
+| **11. Padrões técnicos** | Extraídos do `app.html` do Infinite Canvas; **+ opção "Comandos" no menu (lista de atalhos por app) e `Ctrl/Cmd+S` como quick save** |
+| **13. Fluxo novo app** | + passo de Salvar/Carregar + quick save/aviso de saída + menu "Comandos" + `apps.js` + assets + teste em `file://` |
 
 ### Pendência conhecida (registrada no próprio documento)
 
-O `app.html` do Infinite Canvas **ainda não tem o toggle de tema** (Seção 7) nem o script anti-flash. Está marcado na Seção 11 como "ainda precisa ser atualizado". Os próximos apps devem nascer já com isso.
+O `app.html` do Infinite Canvas **ainda não tem o toggle de tema** (Seção 7) nem o script anti-flash. Também ainda não possui o menu "Comandos" nem o quick save/aviso de saída (Seções 8 e 11). Está marcado na Seção 11 como "ainda precisa ser atualizado". Os próximos apps devem nascer já com isso.
 
 Quando quiser, posso:
 1. Adicionar o toggle de tema ao `infinite-canvas/app.html` (fechando essa pendência).
