@@ -24,6 +24,9 @@
     })();
   </script>
 
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.0/marked.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.9/purify.min.js"></script>
+
   <style>
     :root {
       --background: #fafafa;
@@ -61,6 +64,7 @@
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; }
+    [hidden] { display: none !important; }
 
     body {
       font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -73,7 +77,8 @@
     body, .sidebar, .editor, .menu, .note-item, .icon-btn,
     .title-input, .body-input, .search, .search input,
     .btn-primary, .btn-secondary, .btn-danger, .toolbar-btn,
-    .toast, .modal, .modal-backdrop, .toolbar {
+    .toast, .modal, .modal-backdrop, .toolbar, .body-view,
+    .body-view-copy, .note-item-tag {
       transition: background-color 0.2s ease, color 0.2s ease,
                   border-color 0.2s ease, opacity 0.2s ease;
     }
@@ -155,10 +160,28 @@
     .note-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
     .note-item.active { background: var(--accent-soft); border-color: var(--accent); }
 
+    .note-item-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 2px;
+    }
     .note-item-title {
+      flex: 1; min-width: 0;
       font-size: 14px; font-weight: 600;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      margin-bottom: 2px;
+    }
+    .note-item-tag {
+      flex-shrink: 0;
+      padding: 1px 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      line-height: 1.4;
     }
     .note-item-preview {
       font-size: 12.5px; color: var(--text-muted);
@@ -225,6 +248,15 @@
     .toolbar-btn:disabled { opacity: 0.35; cursor: default; pointer-events: none; }
     .toolbar-btn .material-symbols-outlined { font-size: 20px; }
 
+    .toolbar-btn-text {
+      width: auto;
+      padding: 0 12px;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
     .editor-body {
       flex: 1; position: relative;
       display: flex; flex-direction: column;
@@ -274,6 +306,121 @@
     .body-input h1 { font-size: 1.8em; }
     .body-input h2 { font-size: 1.4em; }
     .body-input h3 { font-size: 1.15em; }
+
+    /* ---------- Markdown view (inline) ---------- */
+    .body-view {
+      flex: 1; width: 100%; min-height: 0;
+      overflow-y: auto;
+      color: var(--text);
+      font-size: 15px; line-height: 1.7;
+      word-wrap: break-word;
+    }
+    .body-view h1,
+    .body-view h2,
+    .body-view h3,
+    .body-view h4,
+    .body-view h5,
+    .body-view h6 {
+      font-weight: 700;
+      line-height: 1.3;
+      margin: 1.2em 0 0.5em;
+    }
+    .body-view h1 { font-size: 2em; }
+    .body-view h2 { font-size: 1.5em; }
+    .body-view h3 { font-size: 1.2em; }
+    .body-view h4 { font-size: 1.05em; }
+    .body-view h1:first-child,
+    .body-view h2:first-child,
+    .body-view h3:first-child,
+    .body-view h4:first-child { margin-top: 0; }
+
+    .body-view p { margin: 0 0 1em; }
+    .body-view p:last-child { margin-bottom: 0; }
+    .body-view strong, .body-view b { font-weight: 700; }
+    .body-view em, .body-view i { font-style: italic; }
+    .body-view u { text-decoration: underline; }
+    .body-view del, .body-view s { text-decoration: line-through; opacity: 0.7; }
+
+    .body-view code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.9em;
+    }
+    .body-view pre {
+      background: var(--code-bg);
+      padding: 14px 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 1em 0;
+    }
+    .body-view pre code { background: transparent; padding: 0; }
+
+    .body-view a { color: var(--accent); text-decoration: underline; }
+    .body-view a:hover { color: var(--accent-hover); }
+
+    .body-view ul,
+    .body-view ol { padding-left: 1.5em; margin: 0 0 1em; }
+    .body-view li { margin: 0.25em 0; }
+
+    .body-view blockquote {
+      border-left: 3px solid var(--border);
+      padding-left: 1em;
+      margin: 1em 0;
+      color: var(--text-muted);
+    }
+
+    .body-view hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 1.5em 0;
+    }
+
+    .body-view table {
+      border-collapse: collapse;
+      margin: 1em 0;
+      width: 100%;
+    }
+    .body-view th,
+    .body-view td {
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      text-align: left;
+    }
+    .body-view th {
+      background: var(--surface-2);
+      font-weight: 600;
+    }
+
+    .md-empty {
+      color: var(--text-muted);
+      font-size: 14px;
+      text-align: center;
+      padding: 40px 20px;
+      font-style: italic;
+    }
+
+    .body-view-copy {
+      position: absolute;
+      top: 24px;
+      right: 32px;
+      width: 32px;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text-muted);
+      cursor: pointer;
+      z-index: 3;
+      opacity: 0.75;
+    }
+    .body-view-copy:hover { opacity: 1; background: var(--surface-2); color: var(--text); }
+    .body-view-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .body-view-copy .material-symbols-outlined { font-size: 18px; }
 
     .editor-empty {
       position: absolute; inset: 0;
@@ -434,6 +581,11 @@
       .placeholder { top: 14px; left: 16px; right: 16px; }
       .title-input { font-size: 18px; }
 
+      .body-view-copy {
+        top: 22px;
+        right: 22px;
+      }
+
       .modal-actions { flex-direction: column-reverse; }
       .modal-actions button { width: 100%; justify-content: center; }
     }
@@ -554,6 +706,13 @@
                 aria-label="Código inline">
           <span class="material-symbols-outlined">code</span>
         </button>
+
+        <div class="toolbar-divider"></div>
+
+        <button class="toolbar-btn toolbar-btn-text" data-cmd="markdown"
+                title="Alternar visualização markdown" aria-label="Alternar visualização markdown">
+          MD
+        </button>
       </div>
 
       <div class="editor-body">
@@ -561,6 +720,11 @@
         <div class="body-input" id="bodyInput" contenteditable="false"
              spellcheck="false" autocorrect="off" autocapitalize="off"
              role="textbox" aria-multiline="true" aria-label="Conteúdo da nota"></div>
+        <div class="body-view" id="bodyView" hidden></div>
+        <button class="body-view-copy" id="bodyViewCopyBtn" title="Copiar markdown"
+                aria-label="Copiar markdown" hidden>
+          <span class="material-symbols-outlined">content_copy</span>
+        </button>
       </div>
 
       <div class="editor-empty" id="editorEmpty">
@@ -636,6 +800,8 @@
 
     const titleInput    = $('titleInput');
     const bodyInput     = $('bodyInput');
+    const bodyView      = $('bodyView');
+    const bodyViewCopyBtn = $('bodyViewCopyBtn');
     const placeholder   = $('placeholder');
     const meta          = $('meta');
     const deleteBtn     = $('deleteBtn');
@@ -693,6 +859,7 @@
         id:        (typeof n.id === 'string' && n.id) ? n.id : uid(),
         title:     typeof n.title === 'string' ? n.title : '',
         body:      typeof n.body === 'string' ? n.body : '',
+        mdView:    typeof n.mdView === 'boolean' ? n.mdView : false,
         createdAt: typeof n.createdAt === 'number' ? n.createdAt : Date.now(),
         updatedAt: typeof n.updatedAt === 'number' ? n.updatedAt : Date.now()
       };
@@ -712,10 +879,6 @@
       return null;
     }
 
-    /**
-     * Retorna o bloco (div/h1/h2/h3/p) que contém o node, ou null.
-     * Exige que o bloco seja um ELEMENT_NODE filho direto de bodyInput.
-     */
     function findBlockForNode(node) {
       if (!node) return null;
       let current = node;
@@ -831,7 +994,6 @@
 
         if (tag === 'h1' || tag === 'h2' || tag === 'h3') {
           let content = Array.from(child.childNodes).map(inlineNodeToMarkdown).join('');
-          // Remove <br> placeholders (newlines) do conteúdo do heading
           content = content.replace(/\n/g, '');
           lines.push('#'.repeat(Number(tag[1])) + ' ' + content);
         } else if (tag === 'div' || tag === 'p') {
@@ -910,7 +1072,7 @@
     }
 
     /* =========================================================
-       Input rules — inline (bold, code, italic)
+       Input rules — inline
        ========================================================= */
     let applyingRules = false;
 
@@ -1002,11 +1164,7 @@
     }
 
     /* =========================================================
-       Input rule — heading (# , ## , ### )
-
-       Usa Range.toString() para pegar o texto do início do bloco
-       até o cursor — funciona independente de <br>, <span> ou
-       estrutura de nós anterior.
+       Input rule — heading
        ========================================================= */
     function applyHeadingRule() {
       if (applyingRules) return;
@@ -1018,7 +1176,6 @@
       const block = findBlockForNode(range.startContainer);
       if (!block || block === bodyInput) return;
 
-      // Texto do início do bloco até o cursor (ignora <br>, etc.)
       const textBeforeRange = document.createRange();
       try {
         textBeforeRange.setStart(block, 0);
@@ -1037,21 +1194,17 @@
 
       applyingRules = true;
       try {
-        // 1. Remove o marcador (seleciona do início do bloco até o cursor)
         sel.removeAllRanges();
         sel.addRange(textBeforeRange);
         document.execCommand('delete');
 
-        // 2. Garante que o bloco tenha conteúdo para formatBlock funcionar
         if (!block.firstChild) {
           block.appendChild(document.createElement('br'));
         }
 
-        // 3. Converte o bloco para heading
         const tag = 'h' + level;
         document.execCommand('formatBlock', false, '<' + tag + '>');
 
-        // 4. Verifica se funcionou; se não, fallback manual
         let newBlock = findBlockForNode(window.getSelection().anchorNode);
         if (!newBlock || newBlock.tagName.toLowerCase() !== tag) {
           const target = block;
@@ -1064,7 +1217,6 @@
           }
         }
 
-        // 5. Cursor no início do heading
         if (newBlock) {
           const newRange = document.createRange();
           newRange.setStart(newBlock, 0);
@@ -1078,7 +1230,7 @@
     }
 
     /* =========================================================
-       Enter — cria novo <div> abaixo do bloco atual
+       Enter
        ========================================================= */
     function handleEnterKey() {
       const sel = window.getSelection();
@@ -1170,7 +1322,6 @@
       const targetTag = 'h' + level;
 
       if (currentTag === targetTag) {
-        // Toggle off — volta para <div>
         const savedRange = range.cloneRange();
         const newBlock = document.createElement('div');
         while (block.firstChild) newBlock.appendChild(block.firstChild);
@@ -1203,9 +1354,17 @@
     }
 
     function applyToolbarCommand(cmd) {
+      const note = getSelected();
+      if (!note) return;
+
+      if (cmd === 'markdown') {
+        toggleMarkdownView();
+        return;
+      }
+
+      if (note.mdView) return;
       if (!bodyInput.isContentEditable) return;
 
-      // Undo / Redo — comandos globais
       if (cmd === 'undo' || cmd === 'redo') {
         if (!bodyInput.contains(document.activeElement)) {
           bodyInput.focus();
@@ -1235,9 +1394,32 @@
     }
 
     function updateToolbarState() {
+      const note = getSelected();
+      const hasNote = !!note;
+      const inViewMode = hasNote && note.mdView;
+
+      // MD button — sempre habilitado com nota, ativo em view mode
+      const mdBtn = toolbarButtons.find((b) => b.dataset.cmd === 'markdown');
+      if (mdBtn) {
+        mdBtn.disabled = !hasNote;
+        mdBtn.classList.toggle('active', inViewMode);
+      }
+
+      // Outros botões — desabilitados em view mode ou sem nota
+      const editDisabled = !hasNote || inViewMode;
+      toolbarButtons.forEach((b) => {
+        if (b.dataset.cmd === 'markdown') return;
+        b.disabled = editDisabled;
+        if (editDisabled) b.classList.remove('active');
+      });
+
+      if (editDisabled) return;
+
       const focused = bodyInput.contains(document.activeElement);
-      if (!focused || !getSelected()) {
-        toolbarButtons.forEach((b) => b.classList.remove('active'));
+      if (!focused) {
+        toolbarButtons.forEach((b) => {
+          if (b.dataset.cmd !== 'markdown') b.classList.remove('active');
+        });
         return;
       }
 
@@ -1277,7 +1459,7 @@
     }
 
     /* =========================================================
-       Garante que existe ao menos um bloco
+       Garante bloco mínimo
        ========================================================= */
     function ensureBlock() {
       if (!getSelected()) return;
@@ -1312,7 +1494,93 @@
     });
 
     /* =========================================================
-       IndexedDB — cache de sessão
+       Markdown view (inline) — marked + DOMPurify
+       ========================================================= */
+    function renderMarkdownView(md) {
+      if (!md || !md.trim()) {
+        bodyView.innerHTML = '<div class="md-empty">Esta nota está vazia.</div>';
+        return;
+      }
+
+      if (typeof marked === 'undefined' || typeof DOMPurify === 'undefined') {
+        bodyView.innerHTML = '<div class="md-empty">Bibliotecas de markdown não carregadas. Verifique sua conexão.</div>';
+        return;
+      }
+
+      if (!marked._notasConfigured) {
+        try {
+          marked.use({ breaks: true, gfm: true });
+          marked._notasConfigured = true;
+        } catch (e) {
+          console.warn('[Notas] marked.use failed:', e);
+        }
+      }
+
+      try {
+        const rawHtml = marked.parse(md);
+        const clean = DOMPurify.sanitize(rawHtml);
+        bodyView.innerHTML = clean;
+      } catch (e) {
+        console.error('[Notas] markdown parse failed:', e);
+        bodyView.innerHTML = '<div class="md-empty">Erro ao renderizar markdown.</div>';
+      }
+    }
+
+    function toggleMarkdownView() {
+      const note = getSelected();
+      if (!note) return;
+
+      note.mdView = !note.mdView;
+      note.updatedAt = Date.now();
+      updateListItem(note);
+      renderEditor();
+      markDirty();
+
+      if (!note.mdView) {
+        requestAnimationFrame(() => {
+          bodyInput.focus();
+          const sel = window.getSelection();
+          if (!sel) return;
+          const range = document.createRange();
+          range.selectNodeContents(bodyInput);
+          range.collapse(false);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        });
+      }
+    }
+
+    async function copyNoteMarkdown() {
+      const note = getSelected();
+      if (!note) return;
+
+      const text = note.body || '';
+
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          showToast('Markdown copiado');
+          return;
+        }
+      } catch (e) {}
+
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast('Markdown copiado');
+      } catch (e) {
+        showToast('Não foi possível copiar');
+      }
+    }
+
+    /* =========================================================
+       IndexedDB
        ========================================================= */
     let dbPromise = null;
 
@@ -1433,9 +1701,20 @@
         item.setAttribute('role', 'button');
         item.setAttribute('aria-label', note.title.trim() || 'Sem título');
 
+        const titleRow = document.createElement('div');
+        titleRow.className = 'note-item-title-row';
+
         const title = document.createElement('div');
         title.className = 'note-item-title';
         title.textContent = note.title.trim() || 'Sem título';
+        titleRow.appendChild(title);
+
+        if (note.mdView) {
+          const tag = document.createElement('span');
+          tag.className = 'note-item-tag';
+          tag.textContent = 'md';
+          titleRow.appendChild(tag);
+        }
 
         const preview = document.createElement('div');
         preview.className = 'note-item-preview';
@@ -1446,7 +1725,7 @@
         date.className = 'note-item-date';
         date.textContent = formatDate(note.updatedAt);
 
-        item.append(title, preview, date);
+        item.append(titleRow, preview, date);
         item.addEventListener('click', () => selectNote(note.id));
         item.addEventListener('keydown', (e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -1464,12 +1743,27 @@
     function updateListItem(note) {
       const item = noteList.querySelector('.note-item[data-id="' + note.id + '"]');
       if (!item) return;
+
       const titleEl = item.querySelector('.note-item-title');
       const previewEl = item.querySelector('.note-item-preview');
+      const titleRow = item.querySelector('.note-item-title-row');
+      let tagEl = item.querySelector('.note-item-tag');
+
       if (titleEl) titleEl.textContent = note.title.trim() || 'Sem título';
       if (previewEl) {
         const p = stripMarkdown(note.body).slice(0, 60);
         previewEl.textContent = p || 'Sem conteúdo';
+      }
+
+      if (note.mdView) {
+        if (!tagEl && titleRow) {
+          tagEl = document.createElement('span');
+          tagEl.className = 'note-item-tag';
+          tagEl.textContent = 'md';
+          titleRow.appendChild(tagEl);
+        }
+      } else if (tagEl) {
+        tagEl.remove();
       }
     }
 
@@ -1500,22 +1794,38 @@
       editorEmpty.classList.toggle('hidden', hasNote);
       titleInput.disabled = !hasNote;
       deleteBtn.disabled = !hasNote;
-      toolbarButtons.forEach((b) => { b.disabled = !hasNote; });
 
       if (!hasNote) {
         titleInput.value = '';
         bodyInput.setAttribute('contenteditable', 'false');
         bodyInput.innerHTML = '';
+        bodyInput.hidden = true;
+        bodyView.hidden = true;
+        bodyViewCopyBtn.hidden = true;
         placeholder.classList.remove('show');
         updateMeta();
+        updateToolbarState();
         return;
       }
 
       titleInput.value = note.title;
-      bodyInput.setAttribute('contenteditable', 'true');
-      bodyInput.innerHTML = markdownToHtml(note.body);
 
-      updatePlaceholder();
+      if (note.mdView) {
+        bodyInput.setAttribute('contenteditable', 'false');
+        bodyInput.hidden = true;
+        bodyView.hidden = false;
+        bodyViewCopyBtn.hidden = false;
+        renderMarkdownView(note.body);
+        placeholder.classList.remove('show');
+      } else {
+        bodyInput.hidden = false;
+        bodyInput.setAttribute('contenteditable', 'true');
+        bodyInput.innerHTML = markdownToHtml(note.body);
+        bodyView.hidden = true;
+        bodyViewCopyBtn.hidden = true;
+        updatePlaceholder();
+      }
+
       updateMeta();
       updateToolbarState();
     }
@@ -1546,6 +1856,7 @@
         id: uid(),
         title: '',
         body: '',
+        mdView: false,
         createdAt: Date.now(),
         updatedAt: Date.now()
       };
@@ -1769,7 +2080,7 @@
     });
 
     /* =========================================================
-       Eventos — título
+       Título
        ========================================================= */
     titleInput.addEventListener('input', () => {
       const note = getSelected();
@@ -1781,7 +2092,7 @@
     });
 
     /* =========================================================
-       Eventos — corpo (contenteditable)
+       Corpo (contenteditable)
        ========================================================= */
     bodyInput.addEventListener('input', (e) => {
       const isTextInput = e.inputType === 'insertText' ||
@@ -1844,15 +2155,17 @@
       });
     });
 
+    bodyViewCopyBtn.addEventListener('click', copyNoteMarkdown);
+
     /* =========================================================
-       Eventos — modal saída
+       Modais
        ========================================================= */
     exitCancelBtn.addEventListener('click', () => closeModal(exitModal));
     exitDiscardBtn.addEventListener('click', exitWithoutSaving);
     exitSaveBtn.addEventListener('click', saveAndExit);
 
     /* =========================================================
-       Eventos — sidebar mobile
+       Sidebar mobile
        ========================================================= */
     sidebarToggle.addEventListener('click', openSidebar);
     backdrop.addEventListener('click', closeSidebar);
@@ -1900,7 +2213,12 @@
       render();
     }
 
-    init();
+    // Aguarda libs defer (marked, DOMPurify) antes de rodar init
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
   })();
   </script>
 </body>
