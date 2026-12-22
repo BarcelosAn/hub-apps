@@ -279,6 +279,7 @@
       color: var(--text);
       font-size: 15px; line-height: 1.65;
       word-wrap: break-word;
+      white-space: pre-wrap;
     }
     .body-input[contenteditable="false"] {
       opacity: 0.5; pointer-events: none;
@@ -307,13 +308,13 @@
     .body-input h2 { font-size: 1.4em; }
     .body-input h3 { font-size: 1.15em; }
 
-    /* ---------- Markdown view (inline) ---------- */
     .body-view {
       flex: 1; width: 100%; min-height: 0;
       overflow-y: auto;
       color: var(--text);
       font-size: 15px; line-height: 1.7;
       word-wrap: break-word;
+      white-space: pre-wrap;
     }
     .body-view h1,
     .body-view h2,
@@ -858,7 +859,7 @@
       return {
         id:        (typeof n.id === 'string' && n.id) ? n.id : uid(),
         title:     typeof n.title === 'string' ? n.title : '',
-        body:      typeof n.body === 'string' ? n.body : '',
+        body:      typeof n.body === 'string' ? n.body.replace(/\r\n?/g, '\n') : '',
         mdView:    typeof n.mdView === 'boolean' ? n.mdView : false,
         createdAt: typeof n.createdAt === 'number' ? n.createdAt : Date.now(),
         updatedAt: typeof n.updatedAt === 'number' ? n.updatedAt : Date.now()
@@ -902,6 +903,36 @@
     }
 
     /* =========================================================
+       Extrai conteúdo inline (preserva strong/em/code/u/br,
+       remove qualquer wrapper de bloco tipo div/p/span)
+       ========================================================= */
+    function extractInlineHtml(node) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        return escapeHtml(node.textContent);
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) return '';
+
+      const tag = node.tagName.toLowerCase();
+
+      if (tag === 'br') return '<br>';
+
+      const children = Array.from(node.childNodes).map(extractInlineHtml).join('');
+
+      switch (tag) {
+        case 'strong': case 'b':
+          return children ? '<strong>' + children + '</strong>' : '';
+        case 'em': case 'i':
+          return children ? '<em>' + children + '</em>' : '';
+        case 'code':
+          return children ? '<code>' + children + '</code>' : '';
+        case 'u':
+          return children ? '<u>' + children + '</u>' : '';
+        default:
+          return children;
+      }
+    }
+
+    /* =========================================================
        Markdown <-> HTML
        ========================================================= */
     function processInline(text) {
@@ -926,6 +957,9 @@
 
     function markdownToHtml(md) {
       if (!md) return '<div><br></div>';
+
+      // Normaliza CRLF/CR (clipboard do Windows, arquivos antigos, etc.)
+      md = md.replace(/\r\n?/g, '\n');
 
       const lines = md.split('\n');
       const htmlParts = [];
@@ -1002,7 +1036,10 @@
           if (!hasContent) {
             lines.push('');
           } else {
-            const content = Array.from(child.childNodes).map(inlineNodeToMarkdown).join('');
+            let content = Array.from(child.childNodes).map(inlineNodeToMarkdown).join('');
+            // Remove quebras de linha finais (filler <br> do browser ou
+            // resquícios do Enter) para evitar linha fantasma ao recarregar
+            content = content.replace(/\n+$/, '');
             lines.push(content);
           }
         } else {
@@ -1060,6 +1097,7 @@
        ========================================================= */
     function stripMarkdown(md) {
       return String(md)
+        .replace(/\r\n?/g, '\n')
         .replace(/^### /gm, '')
         .replace(/^## /gm, '')
         .replace(/^# /gm, '')
@@ -1230,7 +1268,7 @@
     }
 
     /* =========================================================
-       Enter
+       Enter — cria novo <div> abaixo/acima ou faz split
        ========================================================= */
     function handleEnterKey() {
       const sel = window.getSelection();
@@ -1257,6 +1295,64 @@
         return;
       }
 
+      // Mede o que existe antes e depois do cursor dentro do bloco
+      let textBefore = '';
+      let textAfter = '';
+      try {
+        const beforeRange = document.createRange();
+        beforeRange.setStart(block, 0);
+        beforeRange.setEnd(range.startContainer, range.startOffset);
+        textBefore = beforeRange.toString();
+
+        const afterRange = document.createRange();
+        afterRange.setStart(range.endContainer, range.endOffset);
+        afterRange.setEnd(block, block.childNodes.length);
+        textAfter = afterRange.toString();
+      } catch (e) {}
+
+      // Caso 1: bloco vazio → novo div vazio abaixo, cursor nele
+      if (textBefore === '' && textAfter === '') {
+        const newDiv = document.createElement('div');
+        newDiv.innerHTML = '<br>';
+        block.parentNode.insertBefore(newDiv, block.nextSibling);
+
+        const newRange = document.createRange();
+        newRange.setStart(newDiv, 0);
+        newRange.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(newRange);
+        return;
+      }
+
+      // Caso 2: cursor no início do bloco → novo div vazio ACIMA, cursor nele
+      if (textBefore === '' && textAfter !== '') {
+        const newDiv = document.createElement('div');
+        newDiv.innerHTML = '<br>';
+        block.parentNode.insertBefore(newDiv, block);
+
+        const newRange = document.createRange();
+        newRange.setStart(newDiv, 0);
+        newRange.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(newRange);
+        return;
+      }
+
+      // Caso 3: cursor no fim do bloco → novo div vazio ABAIXO, cursor nele
+      if (textBefore !== '' && textAfter === '') {
+        const newDiv = document.createElement('div');
+        newDiv.innerHTML = '<br>';
+        block.parentNode.insertBefore(newDiv, block.nextSibling);
+
+        const newRange = document.createRange();
+        newRange.setStart(newDiv, 0);
+        newRange.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(newRange);
+        return;
+      }
+
+      // Caso 4: cursor no meio → split (extractContents preserva <strong>/<em>)
       const afterRange = document.createRange();
       afterRange.setStart(range.endContainer, range.endOffset);
       afterRange.setEnd(block, block.childNodes.length);
@@ -2123,22 +2219,137 @@
         bodyInput.dispatchEvent(new InputEvent('input', { inputType: 'insertParagraph' }));
       }
     });
-
-    bodyInput.addEventListener('paste', (e) => {
-      e.preventDefault();
-      const html = e.clipboardData.getData('text/html');
-      const text = e.clipboardData.getData('text/plain');
-
-      if (html) {
-        const clean = sanitizeHtml(html);
-        document.execCommand('insertHTML', false, clean);
-      } else if (text) {
-        const converted = markdownToHtml(text);
-        document.execCommand('insertHTML', false, converted);
+  
+    function extrairFragmento(html) {
+      if (typeof html !== "string") {
+        return "";
       }
 
-      bodyInput.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste' }));
-    });
+      const m = html.match(/\x3C!--StartFragment-->([\s\S]*?)\x3C!--EndFragment-->/i);
+
+      return m ? m[1] : html;
+    }
+
+    function normalizarQuebras(root) {
+    const BLOCO = /^(DIV|P|H[1-6]|PRE|BLOCKQUOTE|UL|OL|LI|TABLE|HR|BR)$/;
+
+    // Remove comentários e metadados
+    const comentarios = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+    const lixo = [];
+    while (comentarios.nextNode()) lixo.push(comentarios.currentNode);
+    lixo.forEach(n => n.remove());
+    root.querySelectorAll('meta, style, title').forEach(n => n.remove());
+
+    // Troca as quebras de linha do código-fonte HTML
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const textos = [];
+    while (walker.nextNode()) textos.push(walker.currentNode);
+
+    for (const n of textos) {
+      if (n.parentElement.closest('pre') || !/[\r\n]/.test(n.data)) continue;
+
+      const ant = n.previousSibling;
+      const prox = n.nextSibling;
+
+      if (!n.data.trim()) {
+        if (!ant || !prox || BLOCO.test(ant.nodeName) || BLOCO.test(prox.nodeName)) {
+          n.remove();
+        } else {
+          n.data = ' ';
+        }
+        continue;
+      }
+
+      n.data = n.data
+        .replace(/^\s*[\r\n]\s*/, ant ? ' ' : '')
+        .replace(/\s*[\r\n]\s*$/, prox ? ' ' : '')
+        .replace(/\s*[\r\n]+\s*/g, ' ');
+    }
+  }
+
+    bodyInput.addEventListener('paste', (e) => {
+    e.preventDefault();
+    const html = e.clipboardData.getData('text/html');
+    const text = e.clipboardData.getData('text/plain');
+
+    let content = '';
+    if (html) {
+      content = sanitizeHtml(extrairFragmento(html));
+    } else if (text) {
+      content = markdownToHtml(text.replace(/\r\n?/g, '\n').replace(/\n+$/, ''));
+    }
+
+    if (!content) return;
+
+    // Analisa a estrutura do conteúdo colado
+    const temp = document.createElement('div');
+    temp.innerHTML = content;
+    normalizarQuebras(temp);
+    content = temp.innerHTML;
+
+    // Early exit: paste vazio (só divs/brs sem conteúdo)
+    if (!temp.textContent.trim() &&
+        !temp.querySelector('strong, em, code, u, img')) {
+      // Se o que foi copiado é só espaço, insere o espaço
+      if (/^[ \t]+$/.test(text)) {
+        document.execCommand('insertText', false, text);
+      }
+      return;
+    }
+
+    const BLOCK_TAGS = /^(div|p|h[1-6]|pre|blockquote|ul|ol|table|hr)$/i;
+    const meaningful = Array.from(temp.childNodes).filter(n =>
+      n.nodeType === Node.ELEMENT_NODE ||
+      (n.nodeType === Node.TEXT_NODE && n.textContent.trim() !== '')
+    );
+    const rootBlocks = meaningful.filter(n =>
+      n.nodeType === Node.ELEMENT_NODE && BLOCK_TAGS.test(n.tagName)
+    );
+
+    let finalContent = content;
+
+    // Um único div/p sem <br>: remove o wrapper para inserir inline
+    if (meaningful.length === 1 && rootBlocks.length === 1) {
+      const onlyBlock = rootBlocks[0];
+      const tag = onlyBlock.tagName.toLowerCase();
+      if ((tag === 'div' || tag === 'p') && !onlyBlock.querySelector('br')) {
+        finalContent = extractInlineHtml(onlyBlock);
+      }
+    }
+
+    // Bloco atual vazio: remove antes de inserir (evita aninhamento),
+    // mas só quando o conteúdo colado traz seus próprios blocos
+    const sel = window.getSelection();
+    if (sel.rangeCount > 0 && rootBlocks.length > 0 && finalContent === content) {
+      const range = sel.getRangeAt(0);
+      const block = findBlockForNode(range.startContainer);
+
+      const isEmptyBlock = block &&
+                          block !== bodyInput &&
+                          block.textContent.trim() === '' &&
+                          !block.querySelector('strong, em, code, u, h1, h2, h3');
+
+      if (isEmptyBlock) {
+        const parent = block.parentNode;
+        const nextSibling = block.nextSibling;
+        parent.removeChild(block);
+
+        const newRange = document.createRange();
+        if (nextSibling) {
+          newRange.setStartBefore(nextSibling);
+        } else {
+          newRange.setStart(parent, parent.childNodes.length);
+        }
+        newRange.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(newRange);
+      }
+    }
+
+    document.execCommand('insertHTML', false, finalContent);
+    ensureBlock();
+    bodyInput.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste' }));
+  });
 
     document.addEventListener('selectionchange', () => {
       if (bodyInput.contains(document.activeElement)) {
