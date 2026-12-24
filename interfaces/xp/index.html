@@ -1,0 +1,1777 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>XP Hub — Interface</title>
+
+<!--
+  ============================================================
+  SHELL XP — interface alternativa do Hub
+  ------------------------------------------------------------
+  Estrutura esperada:
+    /apps.js                       ← registro de apps (raiz)
+    /apps/<id>/app.html            ← cada app (raiz)
+    /apps/<id>/icon.png            ← ícone de cada app
+    /interfaces/xp/index.html      ← esta interface
+    /interfaces/xp/wallpaper.jpg   ← wallpaper (mesma pasta)
+
+  Esta interface sobe 2 níveis (../../) para chegar à raiz
+  e encontrar apps.js e a pasta apps/.
+  ============================================================
+-->
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+/* ============================================================
+   CONFIGURAÇÃO RÁPIDA
+   ============================================================ */
+:root {
+  /* Wallpaper — está NESTA pasta (interfaces/xp/wallpaper.jpg) */
+  --wallpaper-image: url('wallpaper.jpg');
+
+  --taskbar-h: 34px;
+  --xp-blue: #0054e3;
+  --xp-blue-dark: #0a3fa8;
+  --xp-face: #ece9d8;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  font-family: Tahoma, "Segoe UI", Verdana, Geneva, sans-serif;
+  font-size: 11px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  background: #0a2d7a;
+}
+
+input, select, textarea { user-select: text; -webkit-user-select: text; }
+button { font-family: inherit; }
+
+/* ============================================================
+   WALLPAPER
+   ============================================================ */
+#wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background-color: #0a2d7a;
+  background-image: var(--wallpaper-image);
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+/* ============================================================
+   DESKTOP
+   ============================================================ */
+#desktop {
+  position: fixed;
+  inset: 0 0 var(--taskbar-h) 0;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.desk-icon {
+  position: absolute;
+  width: 76px;
+  padding: 3px 2px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: default;
+  touch-action: none;
+  border-radius: 3px;
+}
+.desk-icon.dragging { opacity: .75; }
+
+.desk-icon .icon-wrap {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .45);
+  flex: none;
+}
+.desk-icon .icon-wrap img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.desk-icon .icon-letter {
+  font-size: 20px;
+  font-weight: bold;
+  color: rgba(255, 255, 255, .95);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+}
+.desk-icon .icon-label {
+  font-size: 11px;
+  line-height: 1.25;
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 4px rgba(0, 0, 0, .8);
+  max-width: 100%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.desk-icon.selected .icon-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(49, 106, 197, .45);
+  border: 1px solid rgba(255, 255, 255, .8);
+  border-radius: 6px;
+}
+.desk-icon.selected .icon-label {
+  background: #316ac5;
+  box-shadow: 0 0 0 1px #316ac5;
+}
+
+/* ============================================================
+   TASKBAR
+   ============================================================ */
+#taskbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--taskbar-h);
+  z-index: 1000;
+  display: flex;
+  align-items: stretch;
+  background: linear-gradient(
+    to bottom,
+    #2f7ff0 0%,
+    #245edb 8%,
+    #1f4fd0 40%,
+    #1941a5 88%,
+    #1941a5 100%
+  );
+  border-top: 1px solid #4b9bff;
+  box-shadow: 0 -2px 5px rgba(0, 0, 0, .35);
+}
+
+#start-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 18px 0 9px;
+  background: linear-gradient(to bottom, #5eb83c 0%, #4aa72f 30%, #3f9a2b 45%, #2f8220 55%, #3f9a2b 100%);
+  border: none;
+  border-radius: 0 12px 12px 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 2px 0 4px rgba(0, 0, 0, .25);
+  color: #fff;
+  font-style: italic;
+  font-weight: bold;
+  font-size: 15px;
+  letter-spacing: -.2px;
+  text-shadow: 1px 1px 1px rgba(0, 0, 0, .55);
+  cursor: pointer;
+  flex: none;
+  transition: filter .12s;
+}
+#start-btn:hover { filter: brightness(1.12); }
+#start-btn:active,
+#start-btn.active {
+  background: linear-gradient(to bottom, #2f8220 0%, #3f9a2b 55%, #5eb83c 100%);
+  box-shadow: inset 2px 2px 5px rgba(0, 0, 0, .35);
+}
+
+.winflag {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 1px;
+  width: 17px;
+  height: 17px;
+  transform: skewY(-7deg) rotate(-4deg);
+  flex: none;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .4));
+}
+.winflag i { display: block; border-radius: 1px; }
+.winflag i:nth-child(1) { background: #f25022; }
+.winflag i:nth-child(2) { background: #7fba00; }
+.winflag i:nth-child(3) { background: #00a4ef; }
+.winflag i:nth-child(4) { background: #ffb900; }
+
+#task-buttons {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  padding: 3px 4px;
+  overflow: hidden;
+}
+
+.task-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 140px;
+  max-width: 175px;
+  padding: 0 8px;
+  border: 1px solid #1941a5;
+  border-radius: 3px;
+  background: linear-gradient(to bottom, #4a9bff 0%, #2f7ff0 12%, #245edb 55%, #1f4fd0 92%);
+  color: #fff;
+  font-size: 11px;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, .4);
+  flex: none;
+  transition: filter .12s;
+}
+.task-btn:hover { filter: brightness(1.12); }
+.task-btn.active {
+  background: linear-gradient(to bottom, #12318a 0%, #1a44b5 55%, #2255cc 100%);
+  box-shadow: inset 1px 1px 4px rgba(0, 0, 0, .55);
+  border-color: #0d2a75;
+}
+.task-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.task-btn-icon {
+  width: 16px;
+  height: 16px;
+  object-fit: cover;
+  border-radius: 3px;
+  flex: none;
+}
+
+#tray {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 8px;
+  flex: none;
+  background: linear-gradient(to bottom, #1290e9 0%, #0f7ad4 10%, #0a5fc0 45%, #0a4fa8 100%);
+  border-left: 1px solid #1a7fe0;
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, .15);
+  color: #fff;
+  font-size: 12px;
+}
+
+#show-desktop {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, .45);
+  background: linear-gradient(to bottom, #4a9bff, #1450c0);
+  cursor: pointer;
+  padding: 0;
+}
+#show-desktop:hover { filter: brightness(1.25); }
+
+#clock {
+  font-size: 12px;
+  min-width: 42px;
+  text-align: center;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, .4);
+  cursor: default;
+}
+
+/* ============================================================
+   START MENU
+   ============================================================ */
+#start-menu {
+  position: fixed;
+  left: 0;
+  bottom: var(--taskbar-h);
+  width: 430px;
+  max-width: 100vw;
+  z-index: 1100;
+  display: none;
+  flex-direction: column;
+  border: 1px solid #0a3fa8;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  overflow: hidden;
+  box-shadow: 4px -4px 18px rgba(0, 0, 0, .5);
+}
+#start-menu.open { display: flex; }
+
+.sm-header {
+  height: 58px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  color: #fff;
+  background: linear-gradient(to bottom, #1c60d2 0%, #3b8ce8 38%, #2b6fd8 68%, #1a55c4 100%);
+  border-bottom: 2px solid #e8a200;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35);
+  font-size: 14px;
+  font-weight: bold;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, .45);
+}
+.sm-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 5px;
+  border: 2px solid #fff;
+  background: linear-gradient(135deg, #ffd479, #f0a52a);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: #7a4b00;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .35);
+  flex: none;
+}
+
+.sm-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  background: #fff;
+}
+
+.sm-left {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  padding: 8px;
+}
+
+.sm-search {
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid #7f9db9;
+  border-radius: 2px;
+  font-size: 11px;
+  color: #000;
+  background: #fff;
+  outline: none;
+  flex: none;
+}
+.sm-search:focus { border-color: #2f7ff0; }
+
+.sm-select {
+  width: 100%;
+  height: 26px;
+  margin-top: 6px;
+  padding: 0 6px;
+  border: 1px solid #7f9db9;
+  border-radius: 2px;
+  font-size: 11px;
+  color: #000;
+  background: #fff;
+  outline: none;
+  flex: none;
+}
+.sm-select:focus { border-color: #2f7ff0; }
+
+.sm-apps {
+  flex: 1;
+  overflow-y: auto;
+  margin-top: 8px;
+  min-height: 0;
+  max-height: 330px;
+  padding-right: 2px;
+}
+.sm-apps::-webkit-scrollbar { width: 15px; }
+.sm-apps::-webkit-scrollbar-track { background: #f0f0f0; border-left: 1px solid #dcdcdc; }
+.sm-apps::-webkit-scrollbar-thumb {
+  background: linear-gradient(to right, #fff, #d6d2c2 40%, #b8b4a4);
+  border: 1px solid #9a9587;
+  border-radius: 2px;
+}
+
+.sm-app {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background .08s;
+}
+.sm-app:hover { background: #316ac5; }
+.sm-app:hover .sm-app-name { color: #fff; }
+.sm-app:hover .sm-app-desc { color: #dbe7ff; }
+.sm-app.dragging { opacity: .45; }
+
+.sm-app-icon {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  overflow: hidden;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+}
+.sm-app-icon img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sm-app-icon span {
+  font-size: 14px;
+  font-weight: bold;
+  color: #fff;
+}
+
+.sm-app-text { min-width: 0; flex: 1; }
+.sm-app-name {
+  font-size: 12px;
+  font-weight: bold;
+  color: #1a1a1a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sm-app-desc {
+  font-size: 10px;
+  color: #777;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 1px;
+}
+
+.sm-empty {
+  padding: 26px 8px;
+  text-align: center;
+  color: #888;
+  font-size: 11px;
+}
+
+.sm-right {
+  width: 138px;
+  flex: none;
+  background: #d3e5fa;
+  border-left: 1px solid #95bdee;
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sm-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  background: transparent;
+  border: none;
+  text-align: left;
+  font-size: 11px;
+  color: #1a3f8f;
+  cursor: pointer;
+  width: 100%;
+}
+.sm-link:hover { background: #2f7ff0; color: #fff; }
+.sm-link .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: #3b8ce8;
+  flex: none;
+}
+.sm-link:hover .dot { background: #fff; }
+
+.sm-sep {
+  height: 1px;
+  background: #a9c8ec;
+  margin: 5px 10px;
+}
+
+.sm-footer {
+  height: 40px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 18px;
+  padding: 0 14px;
+  color: #fff;
+  background: linear-gradient(to bottom, #3b8ce8 0%, #2b6fd8 45%, #1a55c4 100%);
+  border-top: 1px solid #5ba3f0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25);
+}
+.sm-foot-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  color: #fff;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 3px;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, .4);
+}
+.sm-foot-btn:hover { background: rgba(255, 255, 255, .18); }
+.sm-foot-btn .sq {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: #ffd479;
+  border: 1px solid rgba(255, 255, 255, .6);
+  flex: none;
+}
+.sm-foot-btn.power .sq { background: #f06a4a; }
+
+/* ============================================================
+   WINDOWS LAYER
+   ============================================================ */
+#windows-layer {
+  position: fixed;
+  inset: 0 0 var(--taskbar-h) 0;
+  z-index: 100;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.xp-window {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  background: var(--xp-blue);
+  border-radius: 8px 8px 0 0;
+  box-shadow: 4px 4px 14px rgba(0, 0, 0, .5);
+  overflow: hidden;
+  pointer-events: auto;
+}
+.xp-window.maximized { border-radius: 0; }
+
+.win-titlebar {
+  height: 30px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 6px;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(
+    to bottom,
+    #0058e6 0%,
+    #3f8cf3 8%,
+    #0054e3 40%,
+    #0054e3 88%,
+    #4b9bff 100%
+  );
+  color: #fff;
+  font-size: 12px;
+  font-weight: bold;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, .55);
+  cursor: default;
+  touch-action: none;
+}
+.xp-window.maximized .win-titlebar { border-radius: 0; }
+
+.win-icon {
+  width: 16px;
+  height: 16px;
+  object-fit: cover;
+  border-radius: 3px;
+  flex: none;
+}
+.win-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.win-btns {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  flex: none;
+}
+.win-btn {
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, .65);
+  background: linear-gradient(to bottom, #4a9bff 0%, #1f6fe0 45%, #0a4fc0 55%, #2f7ff0 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: filter .1s;
+}
+.win-btn:hover { filter: brightness(1.25); }
+.win-btn:active { filter: brightness(.9); }
+.win-btn.btn-close {
+  background: linear-gradient(to bottom, #f08a6d 0%, #e04a2a 45%, #c02a10 55%, #e05a3a 100%);
+  border-color: rgba(255, 255, 255, .75);
+}
+
+.win-content {
+  flex: 1;
+  min-height: 0;
+  margin: 0 3px 3px 3px;
+  background: var(--xp-face);
+  border: 1px solid var(--xp-blue);
+  border-top: none;
+  overflow: hidden;
+  position: relative;
+}
+.win-iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: #fff;
+}
+
+.win-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  touch-action: none;
+  z-index: 6;
+}
+
+/* ============================================================
+   CONTEXT MENU
+   ============================================================ */
+.ctx-menu {
+  position: fixed;
+  z-index: 1300;
+  min-width: 185px;
+  padding: 2px;
+  background: #fff;
+  border: 1px solid #8e8f8f;
+  box-shadow: 3px 3px 8px rgba(0, 0, 0, .35);
+  border-radius: 2px;
+}
+.ctx-item {
+  display: block;
+  width: 100%;
+  padding: 5px 22px 5px 22px;
+  background: transparent;
+  border: none;
+  text-align: left;
+  font-size: 11px;
+  color: #000;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ctx-item:hover { background: #316ac5; color: #fff; }
+.ctx-sep {
+  height: 1px;
+  background: #d5d2c4;
+  margin: 3px 4px;
+}
+
+/* ============================================================
+   BALLOON
+   ============================================================ */
+#balloon {
+  position: fixed;
+  right: 12px;
+  bottom: calc(var(--taskbar-h) + 10px);
+  z-index: 1400;
+  max-width: 260px;
+  padding: 10px 12px;
+  background: #ffffe1;
+  border: 1px solid #8a8a6a;
+  border-radius: 6px;
+  box-shadow: 2px 2px 8px rgba(0, 0, 0, .4);
+  color: #000;
+  font-size: 11px;
+  line-height: 1.4;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity .22s ease, transform .22s ease;
+  pointer-events: none;
+}
+#balloon.show { opacity: 1; transform: translateY(0); }
+#balloon::after {
+  content: "";
+  position: absolute;
+  right: 26px;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  background: #ffffe1;
+  border-right: 1px solid #8a8a6a;
+  border-bottom: 1px solid #8a8a6a;
+  transform: rotate(45deg);
+}
+</style>
+</head>
+
+<body>
+
+  <div id="wallpaper"></div>
+  <div id="desktop"></div>
+  <div id="windows-layer"></div>
+
+  <!-- ==================== START MENU ==================== -->
+  <div id="start-menu">
+    <div class="sm-header">
+      <div class="sm-avatar">U</div>
+      <div class="sm-user">Usuário</div>
+    </div>
+
+    <div class="sm-body">
+      <div class="sm-left">
+        <input id="sm-search" class="sm-search" type="search"
+               placeholder="Buscar aplicativos..." autocomplete="off" spellcheck="false" />
+        <select id="sm-category" class="sm-select"></select>
+        <div id="sm-apps" class="sm-apps"></div>
+      </div>
+
+      <div class="sm-right">
+        <button class="sm-link" data-action="export"><span class="dot"></span>Exportar layout</button>
+        <button class="sm-link" data-action="import"><span class="dot"></span>Importar layout</button>
+        <div class="sm-sep"></div>
+        <button class="sm-link" data-action="organize"><span class="dot"></span>Organizar ícones</button>
+        <button class="sm-link" data-action="reset"><span class="dot"></span>Restaurar padrão</button>
+      </div>
+    </div>
+
+    <div class="sm-footer">
+      <button class="sm-foot-btn" data-action="logoff"><span class="sq"></span>Logoff</button>
+      <button class="sm-foot-btn power" data-action="shutdown"><span class="sq"></span>Desligar</button>
+    </div>
+  </div>
+
+  <!-- ==================== TASKBAR ==================== -->
+  <div id="taskbar">
+    <button id="start-btn" title="Iniciar">
+      <span class="winflag"><i></i><i></i><i></i><i></i></span>
+      <span>iniciar</span>
+    </button>
+
+    <div id="task-buttons"></div>
+
+    <div id="tray">
+      <button id="show-desktop" title="Mostrar área de trabalho"></button>
+      <span id="clock">00:00</span>
+    </div>
+  </div>
+
+  <div id="balloon"><span id="balloon-text"></span></div>
+
+  <input type="file" id="import-input" accept="application/json,.json" hidden />
+
+  <!-- ============================================================
+       REGISTRO DE APPS — vem da RAIZ do projeto (../../apps.js)
+       ============================================================ -->
+  <script src="../../apps.js"></script>
+
+<script>
+/* =====================================================================
+   1. REGISTRO DE APLICATIVOS
+   ---------------------------------------------------------------------
+   Lido de ../../apps.js (window.__APP_MANIFESTS__).
+   ===================================================================== */
+const APPS = Array.isArray(window.__APP_MANIFESTS__)
+  ? window.__APP_MANIFESTS__
+  : [];
+
+/* =====================================================================
+   2. CAMINHOS — a interface está em interfaces/xp/, então sobe 2 níveis
+   ---------------------------------------------------------------------
+   ROOT_PATH é o prefixo para chegar à raiz do projeto a partir desta
+   interface. Se a interface mudar de profundidade, ajuste apenas aqui.
+   ===================================================================== */
+const ROOT_PATH = '../../';
+
+const ICON_FILE      = 'icon.png';
+const THUMBNAIL_FILE = 'thumbnail.png';
+
+/* Chave do localStorage — prefixada com 'xp' para não colidir com
+   outras interfaces (a grid usa 'hub-theme', por exemplo). */
+const LS_KEY = 'xp-hub-layout-v1';
+
+const ICON_W = 76;
+const ICON_H = 96;
+
+/* ---- helpers de caminho ---- */
+function assetUrl(id, file) { return `${ROOT_PATH}apps/${id}/${file}`; }
+function appUrl(id)         { return `${ROOT_PATH}apps/${id}/app.html`; }
+function iconUrl(app)       { return `${ROOT_PATH}apps/${app.id}/${app.icon || ICON_FILE}`; }
+function thumbUrl(app)      { return `${ROOT_PATH}apps/${app.id}/${app.thumbnail || THUMBNAIL_FILE}`; }
+
+function normalize(str) {
+  return String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function getApp(id) {
+  return APPS.find(a => a.id === id) || null;
+}
+
+/* =====================================================================
+   3. ESTADO
+   ===================================================================== */
+const state = {
+  desktop: [],
+  windows: [],
+  activeWindowId: null,
+  zTop: 100,
+  startOpen: false,
+  smCategory: 'all',
+  smQuery: '',
+  winSeq: 0
+};
+
+/* =====================================================================
+   4. PERSISTÊNCIA
+   ===================================================================== */
+function defaultDesktop() {
+  return APPS.map((a, i) => ({ appId: a.id, x: 16, y: 16 + i * ICON_H }));
+}
+
+function loadLayout() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) {
+      const data = JSON.parse(raw);
+      if (data && Array.isArray(data.desktop)) {
+        state.desktop = data.desktop
+          .filter(d => d && getApp(d.appId))
+          .map(d => ({ appId: d.appId, x: Number(d.x) || 0, y: Number(d.y) || 0 }));
+        return;
+      }
+    }
+  } catch (e) { /* ignora */ }
+  state.desktop = defaultDesktop();
+}
+
+function saveLayout() {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify({
+      version: 1,
+      savedAt: new Date().toISOString(),
+      desktop: state.desktop
+    }));
+  } catch (e) { /* ignora */ }
+}
+
+function exportLayout() {
+  const payload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    desktop: state.desktop.map(d => ({
+      appId: d.appId,
+      x: Math.round(d.x),
+      y: Math.round(d.y)
+    }))
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `xp-hub-layout-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  notify('Layout exportado com sucesso.');
+}
+
+function importLayoutFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(String(reader.result));
+      if (!data || !Array.isArray(data.desktop)) throw new Error('formato inválido');
+
+      const valid = data.desktop
+        .filter(d => d && getApp(d.appId))
+        .map(d => ({ appId: d.appId, x: Number(d.x) || 0, y: Number(d.y) || 0 }));
+
+      if (!valid.length) throw new Error('nenhum app reconhecido');
+
+      state.desktop = valid;
+      saveLayout();
+      renderDesktop();
+      notify(`Layout importado: ${valid.length} ícone(s).`);
+    } catch (e) {
+      notify('Arquivo inválido ou incompatível.');
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* =====================================================================
+   5. POSICIONAMENTO
+   ===================================================================== */
+function clampPos(x, y) {
+  const desk = document.getElementById('desktop');
+  const maxX = Math.max(0, desk.clientWidth  - ICON_W);
+  const maxY = Math.max(0, desk.clientHeight - ICON_H);
+  return {
+    x: Math.min(Math.max(0, Math.round(x)), maxX),
+    y: Math.min(Math.max(0, Math.round(y)), maxY)
+  };
+}
+
+/* =====================================================================
+   6. DESKTOP
+   ===================================================================== */
+const desktopEl = document.getElementById('desktop');
+
+function renderDesktop() {
+  desktopEl.innerHTML = '';
+  for (const item of state.desktop) {
+    const el = buildDesktopIcon(item);
+    if (el) desktopEl.appendChild(el);
+  }
+}
+
+let dragState = null;
+
+function buildDesktopIcon(item) {
+  const app = getApp(item.appId);
+  if (!app) return null;
+
+  const p = clampPos(item.x, item.y);
+  item.x = p.x;
+  item.y = p.y;
+
+  const el = document.createElement('div');
+  el.className = 'desk-icon';
+  el.dataset.appId = app.id;
+  el.style.left = item.x + 'px';
+  el.style.top  = item.y + 'px';
+
+  const wrap = document.createElement('div');
+  wrap.className = 'icon-wrap';
+  wrap.style.background = app.themeColor || '#3b82f6';
+
+  const letter = document.createElement('span');
+  letter.className = 'icon-letter';
+  letter.textContent = (app.name || '?').charAt(0).toUpperCase();
+  wrap.appendChild(letter);
+
+  const img = document.createElement('img');
+  img.src = iconUrl(app);
+  img.alt = app.name;
+  img.draggable = false;
+  img.addEventListener('error', () => img.remove());
+  wrap.appendChild(img);
+
+  const label = document.createElement('div');
+  label.className = 'icon-label';
+  label.textContent = app.name;
+
+  el.appendChild(wrap);
+  el.appendChild(label);
+
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.stopPropagation();
+    selectIcon(el);
+
+    dragState = {
+      el, item,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: item.x,
+      origY: item.y,
+      moved: false
+    };
+    try { el.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+
+  el.addEventListener('pointermove', (e) => {
+    if (!dragState || dragState.el !== el) return;
+    const dx = e.clientX - dragState.startX;
+    const dy = e.clientY - dragState.startY;
+
+    if (!dragState.moved && Math.hypot(dx, dy) < 4) return;
+    dragState.moved = true;
+    el.classList.add('dragging');
+
+    const np = clampPos(dragState.origX + dx, dragState.origY + dy);
+    item.x = np.x;
+    item.y = np.y;
+    el.style.left = np.x + 'px';
+    el.style.top  = np.y + 'px';
+  });
+
+  el.addEventListener('pointerup', (e) => {
+    if (!dragState || dragState.el !== el) return;
+    try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+
+    if (dragState.moved) {
+      el.classList.remove('dragging');
+      saveLayout();
+    } else if (e.pointerType === 'touch') {
+      openApp(item.appId);
+    }
+    dragState = null;
+  });
+
+  el.addEventListener('pointercancel', () => {
+    el.classList.remove('dragging');
+    dragState = null;
+  });
+
+  el.addEventListener('dblclick', (e) => {
+    e.preventDefault();
+    openApp(item.appId);
+  });
+
+  el.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    selectIcon(el);
+    showContextMenu(e.clientX, e.clientY, [
+      { label: 'Abrir', action: () => openApp(item.appId) },
+      { label: 'Abrir em nova aba', action: () => window.open(appUrl(item.appId), '_blank') },
+      { sep: true },
+      { label: 'Remover da área de trabalho', action: () => removeFromDesktop(item.appId) }
+    ]);
+  });
+
+  return el;
+}
+
+function selectIcon(el) {
+  document.querySelectorAll('.desk-icon.selected').forEach(n => n.classList.remove('selected'));
+  if (el) el.classList.add('selected');
+}
+
+function deselectAll() {
+  document.querySelectorAll('.desk-icon.selected').forEach(n => n.classList.remove('selected'));
+}
+
+desktopEl.addEventListener('pointerdown', (e) => {
+  if (e.target === desktopEl) {
+    deselectAll();
+    closeContextMenu();
+  }
+});
+
+/* =====================================================================
+   7. DRAG & DROP
+   ===================================================================== */
+desktopEl.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+});
+
+desktopEl.addEventListener('drop', (e) => {
+  e.preventDefault();
+  const appId = e.dataTransfer.getData('text/x-hub-app') || e.dataTransfer.getData('text/plain');
+  if (!appId || !getApp(appId)) return;
+
+  const rect = desktopEl.getBoundingClientRect();
+  const x = e.clientX - rect.left - ICON_W / 2;
+  const y = e.clientY - rect.top  - 24;
+
+  addToDesktop(appId, x, y);
+  closeStartMenu();
+});
+
+function addToDesktop(appId, x, y) {
+  const p = clampPos(x, y);
+  const existing = state.desktop.find(d => d.appId === appId);
+
+  if (existing) {
+    existing.x = p.x;
+    existing.y = p.y;
+  } else {
+    state.desktop.push({ appId, x: p.x, y: p.y });
+    notify(`"${getApp(appId).name}" adicionado à área de trabalho.`);
+  }
+
+  saveLayout();
+  renderDesktop();
+}
+
+function removeFromDesktop(appId) {
+  state.desktop = state.desktop.filter(d => d.appId !== appId);
+  saveLayout();
+  renderDesktop();
+}
+
+function organizeIcons() {
+  state.desktop = state.desktop.map((d, i) => ({
+    appId: d.appId,
+    x: 16,
+    y: 16 + i * ICON_H
+  }));
+  saveLayout();
+  renderDesktop();
+  notify('Ícones organizados.');
+}
+
+/* =====================================================================
+   8. JANELAS
+   ===================================================================== */
+const windowsLayer = document.getElementById('windows-layer');
+
+function openApp(appId) {
+  const app = getApp(appId);
+  if (!app) { notify('Aplicativo não encontrado.'); return; }
+
+  const existing = state.windows.find(w => w.appId === appId);
+  if (existing) { restoreWindow(existing); return; }
+
+  const dw = desktopEl.clientWidth;
+  const dh = desktopEl.clientHeight;
+
+  const w = Math.min(900, Math.max(380, dw - 140));
+  const h = Math.min(620, Math.max(300, dh - 140));
+
+  const cascade = (state.windows.length % 6) * 26;
+  const x = Math.max(0, Math.round((dw - w) / 2) + cascade - 60);
+  const y = Math.max(0, Math.round((dh - h) / 2) + cascade - 60);
+
+  const win = {
+    id: 'w' + (++state.winSeq),
+    appId,
+    app,
+    x, y, w, h,
+    minimized: false,
+    maximized: false,
+    restore: null,
+    el: null
+  };
+
+  win.el = buildWindow(win);
+  windowsLayer.appendChild(win.el);
+  state.windows.push(win);
+
+  focusWindow(win.id);
+  closeStartMenu();
+}
+
+function buildWindow(win) {
+  const el = document.createElement('div');
+  el.className = 'xp-window';
+  el.style.left   = win.x + 'px';
+  el.style.top    = win.y + 'px';
+  el.style.width  = win.w + 'px';
+  el.style.height = win.h + 'px';
+
+  const bar = document.createElement('div');
+  bar.className = 'win-titlebar';
+
+  const icon = document.createElement('img');
+  icon.className = 'win-icon';
+  icon.src = iconUrl(win.app);
+  icon.alt = '';
+  icon.addEventListener('error', () => icon.remove());
+
+  const title = document.createElement('div');
+  title.className = 'win-title';
+  title.textContent = win.app.name;
+
+  const btns = document.createElement('div');
+  btns.className = 'win-btns';
+
+  const SVG_MIN = '<svg width="10" height="10" viewBox="0 0 10 10"><rect x="1" y="6.5" width="8" height="2.5" fill="#fff"/></svg>';
+  const SVG_MAX = '<svg width="10" height="10" viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8" fill="none" stroke="#fff" stroke-width="1.4"/><rect x="1" y="1" width="8" height="2.6" fill="#fff"/></svg>';
+  const SVG_CLOSE = '<svg width="10" height="10" viewBox="0 0 10 10"><path d="M1.6 1.6 L8.4 8.4 M8.4 1.6 L1.6 8.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>';
+
+  const makeBtn = (cls, svg, handler) => {
+    const b = document.createElement('button');
+    b.className = 'win-btn ' + cls;
+    b.innerHTML = svg;
+    b.addEventListener('pointerdown', (e) => e.stopPropagation());
+    b.addEventListener('click', (e) => { e.stopPropagation(); handler(); });
+    return b;
+  };
+
+  btns.appendChild(makeBtn('btn-min',   SVG_MIN,   () => minimizeWindow(win)));
+  btns.appendChild(makeBtn('btn-max',   SVG_MAX,   () => toggleMaximize(win)));
+  btns.appendChild(makeBtn('btn-close', SVG_CLOSE, () => closeWindow(win)));
+
+  bar.appendChild(icon);
+  bar.appendChild(title);
+  bar.appendChild(btns);
+
+  bar.addEventListener('pointerdown', (e) => startWindowDrag(e, win));
+  bar.addEventListener('dblclick', (e) => { e.preventDefault(); toggleMaximize(win); });
+  bar.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    showContextMenu(e.clientX, e.clientY, [
+      { label: 'Abrir em nova aba', action: () => window.open(appUrl(win.app.id), '_blank') },
+      { sep: true },
+      { label: 'Minimizar', action: () => minimizeWindow(win) },
+      { label: 'Maximizar / Restaurar', action: () => toggleMaximize(win) },
+      { sep: true },
+      { label: 'Fechar', action: () => closeWindow(win) }
+    ]);
+  });
+
+  const content = document.createElement('div');
+  content.className = 'win-content';
+
+  const iframe = document.createElement('iframe');
+  iframe.className = 'win-iframe';
+  iframe.src = appUrl(win.app.id);
+  iframe.setAttribute('allow', 'fullscreen; autoplay; clipboard-read; clipboard-write');
+  iframe.setAttribute('referrerpolicy', 'no-referrer');
+  content.appendChild(iframe);
+
+  const handle = document.createElement('div');
+  handle.className = 'win-resize';
+  handle.addEventListener('pointerdown', (e) => startWindowResize(e, win));
+
+  el.appendChild(bar);
+  el.appendChild(content);
+  el.appendChild(handle);
+
+  el.addEventListener('pointerdown', () => focusWindow(win.id), true);
+
+  return el;
+}
+
+function focusWindow(id) {
+  const win = state.windows.find(w => w.id === id);
+  if (!win) return;
+
+  win.minimized = false;
+  win.el.style.display = 'flex';
+  win.el.style.zIndex = ++state.zTop;
+  state.activeWindowId = id;
+  updateTaskbar();
+}
+
+function startWindowDrag(e, win) {
+  if (e.button !== 0 && e.pointerType === 'mouse') return;
+  if (win.maximized) return;
+
+  e.preventDefault();
+  const bar = e.currentTarget;
+  const startX = e.clientX;
+  const startY = e.clientY;
+  const origX = win.x;
+  const origY = win.y;
+
+  try { bar.setPointerCapture(e.pointerId); } catch (_) {}
+  focusWindow(win.id);
+
+  const onMove = (ev) => {
+    const dx = ev.clientX - startX;
+    const dy = ev.clientY - startY;
+
+    let nx = origX + dx;
+    let ny = origY + dy;
+
+    nx = Math.min(Math.max(nx, -win.w + 120), desktopEl.clientWidth  - 120);
+    ny = Math.min(Math.max(ny, 0),                desktopEl.clientHeight - 32);
+
+    win.x = nx;
+    win.y = ny;
+    win.el.style.left = nx + 'px';
+    win.el.style.top  = ny + 'px';
+  };
+
+  const onUp = (ev) => {
+    try { bar.releasePointerCapture(ev.pointerId); } catch (_) {}
+    bar.removeEventListener('pointermove', onMove);
+    bar.removeEventListener('pointerup', onUp);
+    bar.removeEventListener('pointercancel', onUp);
+  };
+
+  bar.addEventListener('pointermove', onMove);
+  bar.addEventListener('pointerup', onUp);
+  bar.addEventListener('pointercancel', onUp);
+}
+
+function startWindowResize(e, win) {
+  if (e.button !== 0 && e.pointerType === 'mouse') return;
+  if (win.maximized) return;
+
+  e.preventDefault();
+  e.stopPropagation();
+
+  const handle = e.currentTarget;
+  const startX = e.clientX;
+  const startY = e.clientY;
+  const origW = win.w;
+  const origH = win.h;
+
+  try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+  focusWindow(win.id);
+
+  const onMove = (ev) => {
+    win.w = Math.max(320, origW + (ev.clientX - startX));
+    win.h = Math.max(200, origH + (ev.clientY - startY));
+    win.el.style.width  = win.w + 'px';
+    win.el.style.height = win.h + 'px';
+  };
+
+  const onUp = (ev) => {
+    try { handle.releasePointerCapture(ev.pointerId); } catch (_) {}
+    handle.removeEventListener('pointermove', onMove);
+    handle.removeEventListener('pointerup', onUp);
+    handle.removeEventListener('pointercancel', onUp);
+  };
+
+  handle.addEventListener('pointermove', onMove);
+  handle.addEventListener('pointerup', onUp);
+  handle.addEventListener('pointercancel', onUp);
+}
+
+function minimizeWindow(win) {
+  win.minimized = true;
+  win.el.style.display = 'none';
+  if (state.activeWindowId === win.id) state.activeWindowId = null;
+  updateTaskbar();
+}
+
+function restoreWindow(win) {
+  win.minimized = false;
+  win.el.style.display = 'flex';
+  focusWindow(win.id);
+}
+
+function toggleMaximize(win) {
+  if (!win.maximized) {
+    win.restore = { x: win.x, y: win.y, w: win.w, h: win.h };
+    win.maximized = true;
+    win.el.classList.add('maximized');
+    win.el.style.left   = '0px';
+    win.el.style.top    = '0px';
+    win.el.style.width  = desktopEl.clientWidth  + 'px';
+    win.el.style.height = desktopEl.clientHeight + 'px';
+  } else {
+    win.maximized = false;
+    win.el.classList.remove('maximized');
+    const r = win.restore || { x: 40, y: 40, w: 700, h: 500 };
+    win.x = r.x; win.y = r.y; win.w = r.w; win.h = r.h;
+    win.el.style.left   = r.x + 'px';
+    win.el.style.top    = r.y + 'px';
+    win.el.style.width  = r.w + 'px';
+    win.el.style.height = r.h + 'px';
+  }
+  focusWindow(win.id);
+}
+
+function closeWindow(win) {
+  win.el.remove();
+  state.windows = state.windows.filter(w => w !== win);
+  if (state.activeWindowId === win.id) state.activeWindowId = null;
+  updateTaskbar();
+}
+
+function minimizeAll() {
+  state.windows.forEach(w => { w.minimized = true; w.el.style.display = 'none'; });
+  state.activeWindowId = null;
+  updateTaskbar();
+}
+
+function updateTaskbar() {
+  const container = document.getElementById('task-buttons');
+  container.innerHTML = '';
+
+  for (const win of state.windows) {
+    const b = document.createElement('button');
+    const isActive = state.activeWindowId === win.id && !win.minimized;
+    b.className = 'task-btn' + (isActive ? ' active' : '');
+    b.title = win.app.name;
+
+    const img = document.createElement('img');
+    img.className = 'task-btn-icon';
+    img.src = iconUrl(win.app);
+    img.alt = '';
+    img.addEventListener('error', () => img.remove());
+
+    const span = document.createElement('span');
+    span.textContent = win.app.name;
+
+    b.appendChild(img);
+    b.appendChild(span);
+
+    b.addEventListener('click', () => {
+      if (win.minimized) restoreWindow(win);
+      else if (state.activeWindowId === win.id) minimizeWindow(win);
+      else focusWindow(win.id);
+    });
+
+    b.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      showContextMenu(e.clientX, e.clientY, [
+        { label: 'Restaurar', action: () => restoreWindow(win) },
+        { label: 'Minimizar', action: () => minimizeWindow(win) },
+        { sep: true },
+        { label: 'Fechar', action: () => closeWindow(win) }
+      ]);
+    });
+
+    container.appendChild(b);
+  }
+}
+
+window.addEventListener('blur', () => {
+  setTimeout(() => {
+    const ae = document.activeElement;
+    if (ae && ae.tagName === 'IFRAME') {
+      const win = state.windows.find(w => w.el.contains(ae));
+      if (win && state.activeWindowId !== win.id) focusWindow(win.id);
+    }
+  }, 0);
+});
+
+/* =====================================================================
+   9. START MENU
+   ===================================================================== */
+const startMenuEl = document.getElementById('start-menu');
+const startBtnEl  = document.getElementById('start-btn');
+
+function toggleStartMenu(force) {
+  const next = typeof force === 'boolean' ? force : !state.startOpen;
+  state.startOpen = next;
+  startMenuEl.classList.toggle('open', next);
+  startBtnEl.classList.toggle('active', next);
+  if (next) renderStartMenu();
+}
+
+function closeStartMenu() {
+  if (state.startOpen) toggleStartMenu(false);
+}
+
+function renderStartMenu() {
+  const cats = ['all', ...Array.from(new Set(APPS.map(a => a.category).filter(Boolean))).sort()];
+  const sel = document.getElementById('sm-category');
+  sel.innerHTML = '';
+  cats.forEach(c => {
+    const o = document.createElement('option');
+    o.value = c;
+    o.textContent = c === 'all' ? 'Todas as categorias' : c;
+    if (c === state.smCategory) o.selected = true;
+    sel.appendChild(o);
+  });
+
+  const list = document.getElementById('sm-apps');
+  list.innerHTML = '';
+
+  const q = normalize(state.smQuery).trim();
+
+  const filtered = APPS.filter(app => {
+    if (state.smCategory !== 'all' && app.category !== state.smCategory) return false;
+    if (q) {
+      const hay = normalize([
+        app.name,
+        app.description,
+        app.author,
+        app.category,
+        ...(app.tags || [])
+      ].filter(Boolean).join(' '));
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (!filtered.length) {
+    const empty = document.createElement('div');
+    empty.className = 'sm-empty';
+    empty.textContent = 'Nenhum aplicativo encontrado.';
+    list.appendChild(empty);
+    return;
+  }
+
+  for (const app of filtered) {
+    list.appendChild(buildStartApp(app));
+  }
+}
+
+function buildStartApp(app) {
+  const el = document.createElement('div');
+  el.className = 'sm-app';
+  el.draggable = true;
+  el.dataset.appId = app.id;
+  el.title = 'Clique para abrir • Arraste para a área de trabalho';
+
+  const iconWrap = document.createElement('div');
+  iconWrap.className = 'sm-app-icon';
+  iconWrap.style.background = app.themeColor || '#3b82f6';
+
+  const letter = document.createElement('span');
+  letter.textContent = (app.name || '?').charAt(0).toUpperCase();
+  iconWrap.appendChild(letter);
+
+  const img = document.createElement('img');
+  img.src = iconUrl(app);
+  img.alt = '';
+  img.draggable = false;
+  img.addEventListener('error', () => img.remove());
+  iconWrap.appendChild(img);
+
+  const text = document.createElement('div');
+  text.className = 'sm-app-text';
+
+  const nm = document.createElement('div');
+  nm.className = 'sm-app-name';
+  nm.textContent = app.name;
+
+  const ds = document.createElement('div');
+  ds.className = 'sm-app-desc';
+  ds.textContent = app.description || app.category || '';
+
+  text.appendChild(nm);
+  text.appendChild(ds);
+
+  el.appendChild(iconWrap);
+  el.appendChild(text);
+
+  el.addEventListener('click', () => openApp(app.id));
+
+  el.addEventListener('dragstart', (e) => {
+    e.dataTransfer.setData('text/x-hub-app', app.id);
+    e.dataTransfer.setData('text/plain', app.id);
+    e.dataTransfer.effectAllowed = 'copy';
+    el.classList.add('dragging');
+  });
+  el.addEventListener('dragend', () => el.classList.remove('dragging'));
+
+  return el;
+}
+
+startMenuEl.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+  const action = btn.dataset.action;
+
+  if (action === 'export')    { exportLayout(); closeStartMenu(); }
+  if (action === 'import')    { document.getElementById('import-input').click(); closeStartMenu(); }
+  if (action === 'organize')  { organizeIcons(); closeStartMenu(); }
+  if (action === 'reset')     { state.desktop = defaultDesktop(); saveLayout(); renderDesktop(); notify('Layout padrão restaurado.'); closeStartMenu(); }
+  if (action === 'logoff')    { minimizeAll(); closeStartMenu(); notify('Sessão encerrada.'); }
+  if (action === 'shutdown')  { closeAllWindows(); closeStartMenu(); notify('Todos os aplicativos foram fechados.'); }
+});
+
+function closeAllWindows() {
+  [...state.windows].forEach(w => closeWindow(w));
+}
+
+document.getElementById('sm-search').addEventListener('input', (e) => {
+  state.smQuery = e.target.value;
+  renderStartMenu();
+});
+
+document.getElementById('sm-category').addEventListener('change', (e) => {
+  state.smCategory = e.target.value;
+  renderStartMenu();
+});
+
+startBtnEl.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleStartMenu();
+});
+
+document.addEventListener('pointerdown', (e) => {
+  if (ctxMenuEl && !ctxMenuEl.contains(e.target)) closeContextMenu();
+
+  if (!state.startOpen) return;
+  if (startMenuEl.contains(e.target) || startBtnEl.contains(e.target)) return;
+  closeStartMenu();
+}, true);
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeContextMenu();
+    closeStartMenu();
+  }
+});
+
+/* =====================================================================
+   10. MENU DE CONTEXTO
+   ===================================================================== */
+let ctxMenuEl = null;
+
+function showContextMenu(x, y, items) {
+  closeContextMenu();
+
+  const menu = document.createElement('div');
+  menu.className = 'ctx-menu';
+
+  for (const it of items) {
+    if (it.sep) {
+      const s = document.createElement('div');
+      s.className = 'ctx-sep';
+      menu.appendChild(s);
+      continue;
+    }
+    const b = document.createElement('button');
+    b.className = 'ctx-item';
+    b.textContent = it.label;
+    b.addEventListener('click', () => {
+      closeContextMenu();
+      it.action();
+    });
+    menu.appendChild(b);
+  }
+
+  document.body.appendChild(menu);
+
+  const rect = menu.getBoundingClientRect();
+  const left = Math.min(x, window.innerWidth  - rect.width  - 4);
+  const top  = Math.min(y, window.innerHeight - rect.height - 4);
+  menu.style.left = Math.max(4, left) + 'px';
+  menu.style.top  = Math.max(4, top)  + 'px';
+
+  ctxMenuEl = menu;
+}
+
+function closeContextMenu() {
+  if (ctxMenuEl) {
+    ctxMenuEl.remove();
+    ctxMenuEl = null;
+  }
+}
+
+desktopEl.addEventListener('contextmenu', (e) => {
+  if (e.target !== desktopEl) return;
+  e.preventDefault();
+  showContextMenu(e.clientX, e.clientY, [
+    { label: 'Organizar ícones', action: organizeIcons },
+    { sep: true },
+    { label: 'Exportar layout (.json)', action: exportLayout },
+    { label: 'Importar layout (.json)', action: () => document.getElementById('import-input').click() },
+    { sep: true },
+    { label: 'Restaurar padrão', action: () => {
+        state.desktop = defaultDesktop();
+        saveLayout();
+        renderDesktop();
+        notify('Layout padrão restaurado.');
+      }
+    }
+  ]);
+});
+
+document.getElementById('taskbar').addEventListener('contextmenu', (e) => {
+  if (e.target.closest('.task-btn')) return;
+  e.preventDefault();
+  showContextMenu(e.clientX, e.clientY, [
+    { label: 'Mostrar área de trabalho', action: minimizeAll },
+    { sep: true },
+    { label: 'Exportar layout', action: exportLayout },
+    { label: 'Importar layout', action: () => document.getElementById('import-input').click() }
+  ]);
+});
+
+/* =====================================================================
+   11. RELÓGIO
+   ===================================================================== */
+function tickClock() {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const clock = document.getElementById('clock');
+  clock.textContent = `${hh}:${mm}`;
+  clock.title = now.toLocaleDateString('pt-BR', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+  });
+}
+setInterval(tickClock, 1000);
+tickClock();
+
+/* =====================================================================
+   12. NOTIFICAÇÃO
+   ===================================================================== */
+let balloonTimer;
+
+function notify(msg) {
+  const el = document.getElementById('balloon');
+  document.getElementById('balloon-text').textContent = msg;
+  el.classList.add('show');
+  clearTimeout(balloonTimer);
+  balloonTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+/* =====================================================================
+   13. IMPORT FILE
+   ===================================================================== */
+document.getElementById('import-input').addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (file) importLayoutFile(file);
+  e.target.value = '';
+});
+
+/* =====================================================================
+   14. RESIZE
+   ===================================================================== */
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    let changed = false;
+    state.desktop.forEach(item => {
+      const p = clampPos(item.x, item.y);
+      if (p.x !== item.x || p.y !== item.y) changed = true;
+      item.x = p.x;
+      item.y = p.y;
+    });
+    if (changed) { saveLayout(); renderDesktop(); }
+
+    state.windows.forEach(win => {
+      if (win.maximized) {
+        win.el.style.width  = desktopEl.clientWidth  + 'px';
+        win.el.style.height = desktopEl.clientHeight + 'px';
+      }
+    });
+  }, 100);
+});
+
+/* =====================================================================
+   15. MOSTRAR ÁREA DE TRABALHO
+   ===================================================================== */
+document.getElementById('show-desktop').addEventListener('click', minimizeAll);
+
+/* =====================================================================
+   16. INICIALIZAÇÃO
+   ===================================================================== */
+function init() {
+  loadLayout();
+  renderDesktop();
+  updateTaskbar();
+
+  if (APPS.length === 0) {
+    notify('Nenhum aplicativo registrado em ../../apps.js.');
+  } else {
+    setTimeout(() => {
+      notify('Duplo clique abre um app. Arraste do menu Iniciar para a área de trabalho.');
+    }, 700);
+  }
+}
+
+init();
+</script>
+</body>
+</html>

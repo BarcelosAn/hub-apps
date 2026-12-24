@@ -126,6 +126,14 @@
       outline: 2px solid #6366f1;
       outline-offset: 2px;
     }
+
+    @keyframes modal-in {
+      from { opacity: 0; transform: scale(0.96) translateY(-6px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    #interface-modal:not(.hidden) > div > div {
+      animation: modal-in 0.18s ease-out;
+    }
   </style>
 </head>
 <body>
@@ -158,6 +166,16 @@
                         focus:outline-none transition-colors" />
         </div>
       </div>
+
+      <!-- Botão: selecionar interface -->
+      <button id="btn-interface"
+              title="Selecionar interface"
+              class="focus-ring shrink-0 w-9 h-9 rounded-xl bg-slate-100 dark:bg-neutral-900
+                     hover:bg-slate-200 dark:hover:bg-neutral-800
+                     flex items-center justify-center
+                     text-slate-700 dark:text-neutral-300 transition-colors">
+        <span class="material-symbols-outlined" style="font-size:18px">layers</span>
+      </button>
 
       <button id="btn-theme"
               title="Alternar tema"
@@ -198,9 +216,32 @@
     </div>
   </div>
 
-  <!-- ============================== REGISTRO DE APPS ============================== -->
-  <!-- Carrega o registro. Funciona em file:// e http(s):// sem diferença. -->
+  <!-- ============================== INTERFACE MODAL ============================== -->
+  <div id="interface-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" data-close-modal></div>
+    <div class="relative z-10 flex items-center justify-center min-h-screen p-4 pointer-events-none">
+      <div class="w-full max-w-md rounded-2xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 shadow-2xl overflow-hidden pointer-events-auto">
+        <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-neutral-800">
+          <div>
+            <h2 class="font-semibold text-base">Selecionar interface</h2>
+            <p class="text-xs text-slate-500 dark:text-neutral-500 mt-0.5">Escolha um modo de visualização do hub</p>
+          </div>
+          <button data-close-modal
+                  title="Fechar"
+                  class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 flex items-center justify-center text-slate-500 dark:text-neutral-400 focus-ring">
+            <span class="material-symbols-outlined" style="font-size:18px">close</span>
+          </button>
+        </div>
+        <div id="interface-list" class="p-3 space-y-2 max-h-96 overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== REGISTROS ============================== -->
+  <!-- Marca qual interface está ativa (para o seletor destacar corretamente) -->
+  <script>window.__CURRENT_INTERFACE__ = 'grid';</script>
   <script src="apps.js"></script>
+  <script src="interfaces.js"></script>
 
   <!-- ============================== LÓGICA DO HUB ============================== -->
   <script>
@@ -398,8 +439,8 @@
 
     function buildCard(app) {
       const themeColor   = app.themeColor || '#6366f1';
-      const thumbnailUrl = assetUrl(app.id, THUMBNAIL_FILE);
-      const iconUrl      = assetUrl(app.id, ICON_FILE);
+      const thumbnailUrl = assetUrl(app.id, app.thumbnail || THUMBNAIL_FILE);
+      const iconUrl      = assetUrl(app.id, app.icon || ICON_FILE);
       const initial      = (app.name || '?').trim().charAt(0).toUpperCase();
 
       const a = document.createElement('a');
@@ -541,6 +582,100 @@
       clearTimeout(toastTimeout);
       toastTimeout = setTimeout(() => inner.classList.remove('visible'), duration);
     }
+
+    /* =====================================================================
+       SELETOR DE INTERFACE
+       ---------------------------------------------------------------------
+       Lê window.__INTERFACES__ (de interfaces.js) e monta a lista no modal.
+       A interface atual é marcada com badge "Atual" e não é clicável.
+       ===================================================================== */
+    (function initInterfaceSelector() {
+      const INTERFACES = Array.isArray(window.__INTERFACES__) ? window.__INTERFACES__ : [];
+      const CURRENT_ID = window.__CURRENT_INTERFACE__ || null;
+      const ROOT_PATH  = ''; // grid está na raiz do projeto
+
+      const btn   = document.getElementById('btn-interface');
+      const modal = document.getElementById('interface-modal');
+      const list  = document.getElementById('interface-list');
+
+      if (!btn || !modal || !list) return;
+
+      function esc(s) {
+        const d = document.createElement('div');
+        d.textContent = s;
+        return d.innerHTML;
+      }
+
+      function renderList() {
+        list.innerHTML = '';
+
+        if (!INTERFACES.length) {
+          list.innerHTML = '<p class="text-center text-sm text-slate-500 dark:text-neutral-500 py-10">Nenhuma interface registrada em interfaces.js</p>';
+          return;
+        }
+
+        for (const iface of INTERFACES) {
+          const isCurrent = iface.id === CURRENT_ID;
+          const item = document.createElement(isCurrent ? 'div' : 'a');
+          if (!isCurrent) item.href = ROOT_PATH + iface.path;
+
+          item.className =
+            'flex items-center gap-3 p-3 rounded-xl border transition-colors ' +
+            (isCurrent
+              ? 'bg-slate-50 dark:bg-neutral-800/40 border-slate-200 dark:border-neutral-800 cursor-default'
+              : 'border-slate-200 dark:border-neutral-800 hover:border-slate-300 dark:hover:border-neutral-700 hover:bg-slate-50 dark:hover:bg-neutral-800/50 focus-ring');
+
+          /* ícone */
+          const iconWrap = document.createElement('div');
+          iconWrap.className = 'w-10 h-10 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white flex-shrink-0 shadow-sm';
+          iconWrap.innerHTML = '<span class="material-symbols-outlined" style="font-size:20px">' + (iface.icon || 'apps') + '</span>';
+
+          /* texto */
+          const textWrap = document.createElement('div');
+          textWrap.className = 'flex-1 min-w-0';
+          textWrap.innerHTML =
+            '<div class="flex items-center gap-2">' +
+              '<span class="font-semibold text-sm">' + esc(iface.name || iface.id) + '</span>' +
+              (isCurrent ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 font-medium">Atual</span>' : '') +
+            '</div>' +
+            (iface.description
+              ? '<p class="text-xs text-slate-500 dark:text-neutral-500 mt-0.5 line-clamp-2">' + esc(iface.description) + '</p>'
+              : '');
+
+          /* seta / check */
+          const arrow = document.createElement('span');
+          arrow.className = 'material-symbols-outlined shrink-0 ' + (isCurrent ? 'text-indigo-500' : 'text-slate-400 dark:text-neutral-600');
+          arrow.style.fontSize = '18px';
+          arrow.textContent = isCurrent ? 'check_circle' : 'arrow_forward';
+
+          item.appendChild(iconWrap);
+          item.appendChild(textWrap);
+          item.appendChild(arrow);
+          list.appendChild(item);
+        }
+      }
+
+      function open() {
+        renderList();
+        modal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function close() {
+        modal.classList.add('hidden');
+        document.body.style.overflow = '';
+      }
+
+      btn.addEventListener('click', open);
+
+      modal.addEventListener('click', (e) => {
+        if (e.target.closest('[data-close-modal]')) close();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !modal.classList.contains('hidden')) close();
+      });
+    })();
 
     /* =====================================================================
        INIT
